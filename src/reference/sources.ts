@@ -324,6 +324,43 @@ export const SOURCES: readonly Source[] = [
     url: 'https://link.springer.com/article/10.1007/s40279-021-01587-7',
     evidence: 'A',
   },
+  // Objectifs chiffrés (veille objectifs parallèles § 5).
+  {
+    id: 'locke-latham-2002',
+    authors: 'Locke EA, Latham GP',
+    year: 2002,
+    title: 'Building a practically useful theory of goal setting and task motivation: a 35-year odyssey',
+    venue: 'Am Psychol. 57(9):705-717',
+    url: 'https://home.ubalt.edu/tmitch/642/articles%20syllabus/locke%20pract%20goal%20setting%202002%20am%20psy.pdf',
+    evidence: 'A',
+  },
+  {
+    id: 'williamson-2022',
+    authors: 'Williamson O et al.',
+    year: 2022,
+    title: 'The performance and psychological effects of goal setting in sport: a systematic review and meta-analysis',
+    venue: 'Int Rev Sport Exerc Psychol',
+    url: 'https://tandfonline.com/doi/full/10.1080/1750984X.2022.2116723',
+    evidence: 'A',
+  },
+  {
+    id: 'mcmaster-2013',
+    authors: 'McMaster DT, Gill N, Cronin J, McGuigan M',
+    year: 2013,
+    title: 'Development, retention and decay rates of strength and power in elite rugby union, rugby league and American football: a systematic review',
+    venue: 'Sports Med. 43(5):367-384',
+    url: 'https://pubmed.ncbi.nlm.nih.gov/23529287/',
+    evidence: 'A',
+  },
+  {
+    id: 'murphy-2023',
+    authors: 'Murphy A, Burgess K, Hall AJ, Aspe RR, Swinton PA',
+    year: 2023,
+    title: 'The effects of strength and conditioning interventions on sprinting performance in team sport athletes: a systematic review and meta-analysis',
+    venue: 'J Strength Cond Res. 37(8):1692-1702',
+    url: 'https://rgu-repository.worktribe.com/output/1764173',
+    evidence: 'A',
+  },
 ]
 
 const BY_ID = new Map(SOURCES.map((s) => [s.id, s]))

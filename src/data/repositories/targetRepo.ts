@@ -1,30 +1,21 @@
 import { db } from '../db'
 import { newSyncFields, nowIso, todayLocal } from '../ids'
-import { getExercise } from '../../reference/exercises/library'
+import { ELIGIBLE_TESTS, eligibleExercise } from '../../reference/targets/eligible'
 import { ALL_RECORD_TESTS } from '../../types/records'
-import type { ExerciseCategory } from '../../types/reference'
 import { subjectKey, type ManualResult, type PerformanceTarget, type PerformanceTargetInput, type TargetSubject } from '../../types/target'
 import { activeRows, softDelete } from './base'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-/**
- * Familles d'exercices qui acceptent un objectif chiffré (charges, 1RM estimé). La liste précise des exercices proposés au
- * joueur est dans le référentiel des objectifs (phase 7) ; ici, on refuse seulement ce qui n'a pas de sens.
- */
-const LOADED_CATEGORIES: readonly ExerciseCategory[] = ['force-bas', 'force-haut', 'puissance']
-
+/** Seuls les exercices et tests du référentiel des objectifs (reference/targets/eligible.ts) acceptent un objectif chiffré. */
 function assertSubject(subject: TargetSubject, unit: PerformanceTargetInput['unit']): void {
   if (subject.kind === 'exercise') {
-    const exercise = getExercise(subject.exerciseId)
-    if (!exercise || !LOADED_CATEGORIES.includes(exercise.category)) {
-      throw new Error('Cet exercice ne permet pas de fixer un objectif chiffré.')
-    }
+    if (!eligibleExercise(subject.exerciseId)) throw new Error('Cet exercice ne permet pas de fixer un objectif chiffré.')
     if (unit !== 'kg') throw new Error('Un objectif sur un exercice se fixe en kg.')
     return
   }
   const def = ALL_RECORD_TESTS.find((t) => t.test === subject.test)
-  if (!def || def.kind === 'weight') throw new Error('Ce test ne permet pas de fixer un objectif chiffré.')
+  if (!def || !ELIGIBLE_TESTS.includes(subject.test)) throw new Error('Ce test ne permet pas de fixer un objectif chiffré.')
   if (unit !== def.unit) throw new Error(`Un objectif sur ce test se fixe en ${def.unit}.`)
 }
 
