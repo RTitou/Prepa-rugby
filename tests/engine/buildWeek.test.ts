@@ -1,32 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { mergeContexts } from '../../src/engine/context'
 import { addDays, diffDays } from '../../src/engine/dates'
-import { buildWeek, type BuildWeekInput, type ClubLite } from '../../src/engine/week-builder/buildWeek'
+import { buildWeek, type ClubLite } from '../../src/engine/week-builder/buildWeek'
+import { buildWeekInput, CLUB_TUE_THU, WEEK_MONDAY, WEEK_SAT } from '../helpers'
 import type { LiftingExperience } from '../../src/types/profile'
 import type { DayPlan } from '../../src/types/plan'
 
-const MONDAY = '2026-10-05'
-const SAT = '2026-10-10'
-
-const CLUB_TUE_THU: ClubLite[] = [
-  { weekday: 2, intensity: 'lourd', durationMin: 90 },
-  { weekday: 4, intensity: 'normal', durationMin: 90 },
-]
-
-function input(overrides: Partial<BuildWeekInput> = {}): BuildWeekInput {
-  return {
-    weekStart: MONDAY,
-    today: MONDAY,
-    profile: { position: 9, sex: 'homme', liftingExperience: '6-24-mois' },
-    clubDays: CLUB_TUE_THU,
-    matches: [
-      { date: '2026-10-03', time: null },
-      { date: SAT, time: null },
-    ],
-    cycleIndex: 0,
-    ...overrides,
-  }
-}
+const MONDAY = WEEK_MONDAY
+const SAT = WEEK_SAT
+const input = buildWeekInput
 
 const sessions = (days: DayPlan[]) => days.flatMap((d) => (d.session ? [d.session] : []))
 const muscu = (days: DayPlan[]) => sessions(days).filter((s) => s.kind === 'muscu')
