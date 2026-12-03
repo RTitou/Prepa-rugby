@@ -738,6 +738,13 @@ export function composeSession(input: ComposeInput): Session {
         context: input.context,
         ...(input.reasons ? { reasons: input.reasons } : {}),
       })
+    case 'course-facile':
+    case 'course-longue':
+    case 'course-qualite':
+    case 'hyrox':
+    case 'epreuve':
+      // Séances d'une épreuve parallèle : elles dépendent de l'épreuve pilote, voir engine/objectives/composeRun.ts.
+      throw new Error(`Séance de course (${input.slot}) : à composer avec composeRun ou composeRace.`)
     default:
       return composeMuscu(input)
   }
