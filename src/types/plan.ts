@@ -240,6 +240,8 @@ export interface PlanProfile {
   testReps?: Partial<Record<AtpLift, number>>
   /** Épreuves parallèles proches de la semaine (préparation, semaine de l'épreuve, récupération) ; absent = aucune. */
   objectives?: RaceLite[]
+  /** Exercices qui ont un objectif chiffré en cours, favorisés dans les choix des blocs ; absent = aucun. */
+  preferredExerciseIds?: string[]
 }
 
 /** Les trois mouvements de force de la méthode ATP (records correspondants). */

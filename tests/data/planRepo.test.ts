@@ -193,3 +193,16 @@ describe('épreuves parallèles', () => {
     expect((await planStatus(WEEK, WEEK)).hash).toBe(plan!.inputHash)
   })
 })
+
+describe('objectifs chiffrés', () => {
+  it('un objectif sur un exercice le fait entrer dans les séances à venir', async () => {
+    const { addTarget } = await import('../../src/data/repositories/targetRepo')
+    await setClubDays([{ weekday: 2, intensity: 'lourd', durationMin: 90 }])
+    const before = await ensureWeekPlan(WEEK, WEEK)
+    expect(before!.days.some((d) => d.session?.exercises.some((e) => e.exerciseId === 'hip-thrust'))).toBe(false)
+    await addTarget({ subject: { kind: 'exercise', exerciseId: 'hip-thrust' }, targetValue: 140, unit: 'kg', startValue: null, dueDate: '2026-12-28', origin: 'joueur' }, WEEK)
+    expect((await planStatus(WEEK, WEEK)).needsGeneration).toBe(true)
+    const after = await ensureWeekPlan(WEEK, WEEK)
+    expect(after!.days.some((d) => d.session?.exercises.some((e) => e.exerciseId === 'hip-thrust'))).toBe(true)
+  })
+})

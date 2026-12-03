@@ -32,11 +32,7 @@ async function seedAll() {
   await healInjury(knee.id, '2026-10-04')
   const shoulder = await declareInjury({ zone: 'epaule', declaredOn: '2026-10-03', severeSigns: [] })
   await removeInjury(shoulder.id)
-  const plan = await ensureWeekPlan(WEEK, WEEK)
-  const s = plan!.days.find((d) => d.session)!.session!
-  await saveSessionLog({ sessionId: s.id, date: s.date, weekStart: WEEK, title: s.title, warmupDone: true, sets: [] })
-  await setMeta('custom', { a: 1 })
-  // Schéma 2 : une épreuve et un objectif chiffré (écrits directement : l'aller-retour ne dépend pas des dépôts).
+  // Schéma 2 : une épreuve et un objectif chiffré (écrits directement, avant la génération de la semaine qu'ils influencent).
   await db.objectives.add({
     ...newSyncFields(),
     kind: 'semi',
@@ -60,6 +56,10 @@ async function seedAll() {
     achievedAt: null,
     manualResults: [{ date: '2026-10-06', loadKg: 115, reps: 4 }],
   })
+  const plan = await ensureWeekPlan(WEEK, WEEK)
+  const s = plan!.days.find((d) => d.session)!.session!
+  await saveSessionLog({ sessionId: s.id, date: s.date, weekStart: WEEK, title: s.title, warmupDone: true, sets: [] })
+  await setMeta('custom', { a: 1 })
 }
 
 async function snapshot(): Promise<Record<string, unknown[]>> {
