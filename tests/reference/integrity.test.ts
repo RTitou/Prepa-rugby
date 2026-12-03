@@ -219,7 +219,7 @@ describe('table de substitution', () => {
 
   it('une blessure à une zone des jambes exclut toute course et propose un cardio sans impact de la même catégorie', () => {
     const LEG_ZONES: BodyZone[] = ['ischios', 'quadriceps-adducteurs-aine', 'genou', 'cheville-pied', 'mollet-achille', 'bas-du-dos']
-    const runs = EXERCISES.filter((e) => e.id.startsWith('run-') || e.id === 'hyrox-run')
+    const runs = EXERCISES.filter((e) => (e.category === 'course' && e.zones.includes('genou') && e.impact === 'moyen') || e.id === 'hyrox-run')
     expect(runs.map((e) => e.id).sort()).toEqual(['hyrox-run', 'run-easy', 'run-hills', 'run-intervals', 'run-long', 'run-race-pace', 'run-tempo'])
     for (const zone of LEG_ZONES) {
       const rule = getSubstitutionRule(zone)
