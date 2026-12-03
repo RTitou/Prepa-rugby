@@ -217,6 +217,31 @@ describe('table de substitution', () => {
     for (const e of EXERCISES) expect(isExcludedByZones(['tete'], e)).toBe(true)
   })
 
+  it('une blessure à une zone des jambes exclut toute course et propose un cardio sans impact de la même catégorie', () => {
+    const LEG_ZONES: BodyZone[] = ['ischios', 'quadriceps-adducteurs-aine', 'genou', 'cheville-pied', 'mollet-achille', 'bas-du-dos']
+    const runs = EXERCISES.filter((e) => e.id.startsWith('run-') || e.id === 'hyrox-run')
+    expect(runs.map((e) => e.id).sort()).toEqual(['hyrox-run', 'run-easy', 'run-hills', 'run-intervals', 'run-long', 'run-race-pace', 'run-tempo'])
+    for (const zone of LEG_ZONES) {
+      const rule = getSubstitutionRule(zone)
+      for (const run of runs) expect(isExerciseExcluded(rule, run), `${zone} : ${run.id}`).toBe(true)
+      const cardio = rule.substituteIds.map((id) => getExercise(id)!).filter((e) => e.category === 'course')
+      expect(cardio.length, zone).toBeGreaterThan(0)
+      for (const e of cardio) {
+        expect(e.impact, `${zone} : ${e.id}`).toBe('faible')
+        expect(e.zones, `${zone} : ${e.id}`).not.toContain(zone)
+      }
+    }
+  })
+
+  it('n’ajoute aucun substitut « course » avant les substituts existants (séances de rugby inchangées)', () => {
+    for (const rule of SUBSTITUTION_RULES) {
+      const categories = rule.substituteIds.map((id) => getExercise(id)!.category)
+      const firstCourse = categories.indexOf('course')
+      if (firstCourse === -1) continue
+      expect(categories.slice(firstCourse).every((c) => c === 'course'), rule.zone).toBe(true)
+    }
+  })
+
   it('liste les signes graves', () => {
     expect(SEVERE_SIGNS.map((s) => s.id)).toEqual(['perte-de-connaissance', 'deformation', 'appui-impossible', 'symptomes-neurologiques'])
   })

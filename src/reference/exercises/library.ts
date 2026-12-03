@@ -138,6 +138,13 @@ const CONDITIONNEMENT = category('conditionnement', [
   { id: 'arm-ergometer-intermittent', name: 'Ergomètre à bras intermittent', instructions: 'Efforts intenses courts alternés avec récupération active sur ergomètre à bras.', zones: [EPA, MAIN], impact: 'faible', equipment: ['ergometre-a-bras'] },
   { id: 'burpee-ground-get-ups', name: 'Relevés du sol enchaînés (burpees)', instructions: 'Descends au sol, relève-toi vite, saute légèrement, enchaîne pendant l’intervalle prescrit.', zones: [EPA, MAIN, QUAD, GEN, DOS], impact: 'moyen', equipment: ['poids-du-corps'] },
   { id: 'contact-circuit', name: 'Circuit de contacts simulés', instructions: 'Enchaîne poussées, plaquages sur sac et relevés au sol à intensité contrôlée, avec partenaire ou sac.', zones: [TETE, COU, EPA, DOS, QUAD, GEN], impact: 'fort', equipment: ['sac-de-plaquage', 'partenaire'], note: 'Réservé aux avants selon RC-2.4 de la veille (contacts simulés) ; intensité à encadrer.' },
+  // Ateliers Hyrox (format officiel, hyrox.com ; veille objectifs parallèles § 3). Ski-erg, rameur, poussée de traîneau et
+  // marche du fermier réutilisent skierg-intermittent, rower-intermittent, sled-push-conditioning et farmer-carry.
+  { id: 'hyrox-run', name: 'Course enchaînée (Hyrox)', instructions: 'Course de 1 km enchaînée juste après un atelier, à l’allure prévue pour l’épreuve, sans t’arrêter entre les deux.', zones: LEGS_RUN, impact: 'moyen', equipment: ['plots'] },
+  { id: 'sled-pull', name: 'Tirage de traîneau à la corde', instructions: 'Recule en tirant la corde main sur main, dos gainé, appuis bas et stables.', zones: [DOS, EPA, MAIN, ISCH, QUAD, GEN], impact: 'faible', equipment: ['traineau'] },
+  { id: 'burpee-broad-jump', name: 'Burpee et saut en longueur', instructions: 'Burpee poitrine au sol puis saut en longueur pieds joints vers l’avant ; réception amortie, enchaîne sans courir.', zones: [EPA, MAIN, QUAD, GEN, CHEV, MOLL], impact: 'fort', equipment: ['poids-du-corps'] },
+  { id: 'sandbag-lunges', name: 'Fentes marchées avec sac lesté', instructions: 'Sac lesté sur les épaules, genou arrière qui frôle le sol, buste droit, pas réguliers.', zones: [QUAD, GEN, ISCH, CHEV, DOS], impact: 'moyen', equipment: ['sac-lest'], axial: true },
+  { id: 'wall-balls', name: 'Wall balls', instructions: 'Squat avec médecine-ball contre la poitrine, remonte et lance la balle sur la cible, rattrape-la en redescendant.', zones: [QUAD, GEN, EPA, DOS, MAIN], impact: 'moyen', equipment: ['medecine-ball'] },
   { id: 'scrum-push-simulated', name: 'Poussée de mêlée simulée', instructions: 'Poussée en position de mêlée contre un sac ou une machine, dos gainé, séries courtes.', zones: [TETE, COU, EPA, DOS, QUAD, GEN, CHEV], impact: 'fort', equipment: ['sac-de-plaquage', 'partenaire'], axial: true, note: 'Réservé aux avants (RC-2.4) ; intensité à encadrer.' },
 ])
 
@@ -150,6 +157,26 @@ const AEROBIE_LEGER = category('aerobie-leger', [
   { id: 'pull-buoy-swim', name: 'Natation avec pull-buoy', instructions: 'Nage en crawl, bouée entre les cuisses pour immobiliser les jambes, allure facile.', zones: [EPA], impact: 'faible', equipment: ['piscine'] },
   { id: 'arm-ergometer-easy', name: 'Ergomètre à bras léger', instructions: 'Pédalage des bras à faible intensité, régulier.', zones: [EPA, MAIN], impact: 'faible', equipment: ['ergometre-a-bras'] },
   { id: 'rower-upper-body', name: 'Rameur haut du corps (jambes tendues)', instructions: 'Jambes tendues et calées, tire avec le dos et les bras à faible intensité.', zones: [EPA, MAIN, DOS], impact: 'faible', equipment: ['rameur'] },
+])
+
+/*
+ * Course à pied des épreuves parallèles (veille objectifs parallèles § 2 ; formats : pratique de terrain, niveau C), et cardio
+ * sans impact de la même catégorie : la table de substitution remplace une course par un effort de même durée quand une zone
+ * des jambes est blessée. Durée et RPE viennent du référentiel des épreuves (reference/objectives).
+ */
+const COURSE = category('course', [
+  { id: 'run-easy', name: 'Footing d’endurance', instructions: 'Course régulière à allure facile : tu peux parler en phrases complètes. Terrain souple si possible.', zones: LEGS_RUN, impact: 'moyen', equipment: ['poids-du-corps'] },
+  { id: 'run-long', name: 'Sortie longue', instructions: 'Course longue à allure facile et régulière. Bois et mange un peu au-delà d’une heure.', zones: LEGS_RUN, impact: 'moyen', equipment: ['poids-du-corps'] },
+  { id: 'run-tempo', name: 'Course au seuil', instructions: 'Après 15 min de footing, blocs à allure soutenue mais tenable (tu ne dis que quelques mots), récupération en trottinant.', zones: LEGS_RUN, impact: 'moyen', equipment: ['poids-du-corps'] },
+  { id: 'run-intervals', name: 'Fractionné', instructions: 'Après 15 min de footing, répétitions rapides à allure régulière, récupération en trottinant ; garde la même allure jusqu’à la dernière.', zones: LEGS_RUN, impact: 'moyen', equipment: ['plots'] },
+  { id: 'run-race-pace', name: 'Course à l’allure de l’épreuve', instructions: 'Après 15 min de footing, blocs à l’allure visée pour l’épreuve, récupération courte en trottinant.', zones: LEGS_RUN, impact: 'moyen', equipment: ['poids-du-corps'] },
+  { id: 'run-hills', name: 'Côtes', instructions: 'Après 15 min de footing, montées dynamiques en côte, buste légèrement penché, descente en marchant ou en trottinant.', zones: LEGS_RUN, impact: 'moyen', equipment: ['poids-du-corps'] },
+  { id: 'bike-endurance', name: 'Vélo d’endurance', instructions: 'Pédalage régulier sur la même durée que la course prévue, à effort comparable (RPE indiqué).', zones: [QUAD, GEN], impact: 'faible', equipment: ['velo'] },
+  { id: 'rower-endurance', name: 'Rameur d’endurance', instructions: 'Coups réguliers sur la même durée que la course prévue, technique propre, dos gainé.', zones: [QUAD, GEN, DOS, EPA], impact: 'faible', equipment: ['rameur'] },
+  { id: 'arm-ergometer-endurance', name: 'Ergomètre à bras d’endurance', instructions: 'Pédalage des bras régulier, sur une durée proche de la course prévue (fractionne si besoin).', zones: [EPA, MAIN], impact: 'faible', equipment: ['ergometre-a-bras'] },
+  { id: 'swim-endurance', name: 'Natation d’endurance', instructions: 'Nage continue à allure facile, pull-buoy entre les cuisses si les jambes doivent rester au repos.', zones: [EPA], impact: 'faible', equipment: ['piscine'] },
+  { id: 'deep-water-running', name: 'Course en piscine (aquajogging)', instructions: 'Course dans l’eau profonde avec ceinture de flottaison, sans toucher le fond, même structure que la séance prévue.', zones: [QUAD, ISCH], impact: 'faible', equipment: ['piscine'] },
+  { id: 'incline-walk', name: 'Marche rapide en côte', instructions: 'Marche soutenue en montée (côte ou tapis incliné), respiration rapide mais sans courir.', zones: [MOLL, CHEV], impact: 'faible', equipment: ['poids-du-corps'] },
 ])
 
 const MOBILITE = category('mobilite-recuperation', [
@@ -217,6 +244,7 @@ export const EXERCISES: readonly Exercise[] = [
   ...COU_EX,
   ...ISCHIOS_EX,
   ...PREVENTION,
+  ...COURSE,
   // Méthode ATP (intersaison et structure de séance) : voir atpLibrary.ts.
   ...ATP_EXERCISES,
 ]

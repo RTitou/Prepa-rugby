@@ -19,6 +19,8 @@ const GENERIC_MESSAGE =
 
 // Haut du corps sans appui des jambes, utilisable quand une zone du bas du corps est touchée.
 const UPPER_BODY = ['chest-supported-row', 'lat-pulldown', 'pec-deck', 'dumbbell-bench-press']
+// Les substituts de la catégorie « course » (vélo, rameur, natation, aquajogging…) sont ajoutés en fin de liste : ils ne
+// remplacent que des séances de course d'une épreuve parallèle ; aucune séance de rugby n'en contient.
 
 export const SUBSTITUTION_RULES: readonly SubstitutionRule[] = [
   {
@@ -100,7 +102,7 @@ export const SUBSTITUTION_RULES: readonly SubstitutionRule[] = [
     excludeImpactAtLeast: 'moyen',
     excludeExerciseIds: ['trap-bar-deadlift', 'back-squat', 'good-morning', 'romanian-deadlift'],
     excludeNotes: ['Soulevé de terre', 'Back squat', 'Good morning', 'Charges axiales', 'Impacts'],
-    substituteIds: ['leg-press', 'hack-squat', 'split-squat-bodyweight', 'hip-thrust', 'glute-bridge', 'easy-bike', 'lat-pulldown', 'pec-deck'],
+    substituteIds: ['leg-press', 'hack-squat', 'split-squat-bodyweight', 'hip-thrust', 'glute-bridge', 'easy-bike', 'lat-pulldown', 'pec-deck', 'bike-endurance', 'incline-walk'],
     message: 'Évite les charges sur le dos et les impacts. Presse, travail unilatéral au poids du corps, vélo et haut du corps assis restent possibles.',
     medicalAdvice: 'Avis médical si la douleur irradie dans la jambe.',
     reviewedByPhysio: false,
@@ -116,7 +118,7 @@ export const SUBSTITUTION_RULES: readonly SubstitutionRule[] = [
     excludeAxialLoad: false,
     excludeExerciseIds: ['sprint-10m', 'sprint-fly-30m', 'nordic-curl', 'nordic-assisted', 'romanian-deadlift', 'walking-lunge'],
     excludeNotes: ['Sprints', 'Nordic', 'Soulevé de terre jambes tendues', 'Fentes amples'],
-    substituteIds: [...UPPER_BODY, 'easy-bike', 'dead-bug', 'plank'],
+    substituteIds: [...UPPER_BODY, 'easy-bike', 'dead-bug', 'plank', 'bike-endurance', 'rower-endurance', 'swim-endurance', 'arm-ergometer-endurance'],
     message: 'La reprise de la course relève du kiné.',
     reviewedByPhysio: false,
     sourceIds: SRC,
@@ -131,7 +133,7 @@ export const SUBSTITUTION_RULES: readonly SubstitutionRule[] = [
     excludeAxialLoad: false,
     excludeExerciseIds: ['sprint-10m', 'sprint-fly-30m', 'change-of-direction', 'back-squat', 'jump-squat', 'box-jump'],
     excludeNotes: ['Sprints', 'Changements de direction', 'Squat profond', 'Pliométrie'],
-    substituteIds: [...UPPER_BODY, 'pull-buoy-swim', 'dead-bug'],
+    substituteIds: [...UPPER_BODY, 'pull-buoy-swim', 'dead-bug', 'arm-ergometer-endurance', 'swim-endurance', 'incline-walk'],
     message: GENERIC_MESSAGE,
     notModeled: ['Côté sain en unilatéral : le côté blessé n’est pas modélisé en V1.', 'Natation : à confirmer par un avis médical ou kiné.'],
     reviewedByPhysio: false,
@@ -147,7 +149,7 @@ export const SUBSTITUTION_RULES: readonly SubstitutionRule[] = [
     excludeAxialLoad: false,
     excludeExerciseIds: ['back-squat', 'bulgarian-split-squat', 'walking-lunge', 'jump-squat', 'box-jump', 'sprint-10m', 'sprint-fly-30m', 'change-of-direction'],
     excludeNotes: ['Squat profond', 'Fentes', 'Sauts', 'Sprints', 'Changements de direction'],
-    substituteIds: [...UPPER_BODY, 'bench-press', 'hip-thrust', 'glute-bridge', 'bridge-march', 'arm-ergometer-easy'],
+    substituteIds: [...UPPER_BODY, 'bench-press', 'hip-thrust', 'glute-bridge', 'bridge-march', 'arm-ergometer-easy', 'arm-ergometer-endurance', 'swim-endurance', 'deep-water-running'],
     message: 'Épargne le genou : haut du corps, pont ou hip thrust si indolore, vélo à bras.',
     medicalAdvice: 'Avis médical si gonflement, blocage ou dérobement.',
     notModeled: ['Travail de la jambe saine : le côté blessé n’est pas modélisé en V1.'],
@@ -164,7 +166,7 @@ export const SUBSTITUTION_RULES: readonly SubstitutionRule[] = [
     excludeAxialLoad: false,
     excludeExerciseIds: ['jump-squat', 'countermovement-jump', 'box-jump', 'pogo-jumps', 'sprint-10m', 'sprint-fly-30m', 'easy-jog', 'back-squat'],
     excludeNotes: ['Sauts', 'Sprints', 'Course', 'Squat en charge debout'],
-    substituteIds: ['lat-pulldown', 'pec-deck', 'chest-supported-row', 'leg-press', 'rower-upper-body', 'easy-bike', 'pull-buoy-swim'],
+    substituteIds: ['lat-pulldown', 'pec-deck', 'chest-supported-row', 'leg-press', 'rower-upper-body', 'easy-bike', 'pull-buoy-swim', 'bike-endurance', 'rower-endurance', 'swim-endurance', 'deep-water-running'],
     message: 'Épargne la cheville : haut du corps assis, presse si indolore, rameur haut du corps, vélo selon tolérance ou natation avec pull-buoy.',
     medicalAdvice: 'Avis médical si tu es incapable de faire 4 pas.',
     reviewedByPhysio: false,
@@ -180,7 +182,7 @@ export const SUBSTITUTION_RULES: readonly SubstitutionRule[] = [
     excludeAxialLoad: false,
     excludeExerciseIds: ['jump-squat', 'countermovement-jump', 'box-jump', 'pogo-jumps', 'sprint-10m', 'sprint-fly-30m', 'calf-raise'],
     excludeNotes: ['Sauts', 'Sprints', 'Montées sur pointes chargées'],
-    substituteIds: ['lat-pulldown', 'pec-deck', 'chest-supported-row', 'bench-press', 'easy-bike'],
+    substituteIds: ['lat-pulldown', 'pec-deck', 'chest-supported-row', 'bench-press', 'easy-bike', 'bike-endurance', 'rower-endurance', 'swim-endurance', 'deep-water-running'],
     message: GENERIC_MESSAGE,
     reviewedByPhysio: false,
     sourceIds: SRC,
