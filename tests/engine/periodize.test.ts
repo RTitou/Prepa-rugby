@@ -55,11 +55,15 @@ describe('récupération après l’épreuve', () => {
 })
 
 describe('séances de course de la semaine', () => {
-  it('semaine sans match en base : une qualité et une sortie longue ; avec match : la sortie longue seule', () => {
+  it('semaine sans match en base : une qualité et une sortie longue ; avec match : des footings seulement', () => {
     const noMatch = raceWeekPlan(weeksBefore(10), [SEMI], [])!
     expect(noMatch.runs.map((r) => r.type)).toEqual(['seuil', 'sortie-longue'])
-    const withMatch = raceWeekPlan(weeksBefore(10), [SEMI], SATURDAY_MATCHES(weeksBefore(11), 12))!
-    expect(withMatch.runs.map((r) => r.type)).toEqual(['sortie-longue'])
+    const matches = SATURDAY_MATCHES(weeksBefore(11), 12)
+    expect(raceWeekPlan(weeksBefore(10), [SEMI], matches)!.runs.map((r) => r.type)).toEqual(['footing'])
+    // Phase spécifique avec match : footings seulement, volume facile toujours plafonné à +10 %.
+    const specific = raceWeekPlan(weeksBefore(3), [SEMI], matches)!
+    expect(specific.runs.every((r) => r.type === 'footing')).toBe(true)
+    expect(specific.runs.reduce((s, r) => s + r.durationMin, 0)).toBeLessThanOrEqual(44)
   })
 
   it('affûtage : même nombre de séances, volume ×0,6 puis ×0,4 la semaine de l’épreuve', () => {

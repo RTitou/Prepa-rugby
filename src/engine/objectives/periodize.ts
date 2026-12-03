@@ -132,13 +132,15 @@ function plannedFor(
   const quality = QUALITY_BY_PHASE[category][phase]
   const qualityMax = phase === 'specifique' && !hasMatch ? QUALITY_SESSIONS_MAX_SPECIFIC_NO_MATCH : QUALITY_SESSIONS_MAX
   const runs: PlannedRun[] = []
-  // Semaine avec match et une seule course : le match est l'effort intense de la semaine, la course reste facile (sortie longue).
-  const qualityCount = hasMatch && count === 1 ? 0 : Math.min(qualityMax, count, quality.length)
+  // Semaine avec match : le match est l'effort intense et la semaine est pleine (club, musculation, MD-1, MD+1). La course y reste
+  // en footings faciles, plaçables à MD-2 ; qualité et sortie longue vont dans les semaines sans match, à la place du
+  // conditionnement rugby (choix de conception, niveau C : la veille ne tranche pas).
+  const qualityCount = hasMatch ? 0 : Math.min(qualityMax, count, quality.length)
   for (let i = 0; i < qualityCount; i++) {
     const def = RUN_SESSIONS[quality[i]!]
     runs.push({ type: def.type, durationMin: Math.max(MIN_QUALITY_MIN, Math.round(def.durationMin * volumeFactor)), quality: true })
   }
-  if (runs.length < count && phase !== 'epreuve') {
+  if (runs.length < count && phase !== 'epreuve' && !hasMatch) {
     const bounds = LONG_RUN_MIN[category]
     let max = bounds.max
     if (long) max = Math.min(max, LONG_RACE_IN_SEASON.longRunMaxMin[category as 'marathon' | 'trail-long'])
