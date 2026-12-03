@@ -1,19 +1,33 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { ClubDay, Match } from '../types/calendar'
 import type { Injury } from '../types/injury'
+import type { RaceObjective } from '../types/objective'
 import type { Profile } from '../types/profile'
 import type { SessionLog, WeekPlan } from '../types/plan'
 import type { PerformanceRecord } from '../types/records'
+import type { PerformanceTarget } from '../types/target'
 import type { SyncFields } from '../types/sync'
 import type { WellnessEntry } from '../types/wellness'
 
 export const DB_NAME = 'prepa-rugby'
 
 /** Version du schéma Dexie (= this.version(n) ci-dessous). Écrite dans les sauvegardes : à incrémenter avec chaque this.version(n+1). */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 /** Toutes les tables de la base, dans l'ordre de la sauvegarde. */
-export const TABLE_NAMES = ['profile', 'clubDays', 'matches', 'records', 'wellness', 'sessionLogs', 'plans', 'injuries', 'meta'] as const
+export const TABLE_NAMES = [
+  'profile',
+  'clubDays',
+  'matches',
+  'records',
+  'wellness',
+  'sessionLogs',
+  'plans',
+  'injuries',
+  'meta',
+  'objectives',
+  'targets',
+] as const
 export type TableName = (typeof TABLE_NAMES)[number]
 
 /*
@@ -43,6 +57,10 @@ export class AppDb extends Dexie {
   plans!: EntityTable<WeekPlan, 'id'>
   injuries!: EntityTable<InjuryRow, 'id'>
   meta!: EntityTable<MetaRow, 'id'>
+  /** Schéma 2 : épreuves parallèles (10 km, semi, marathon, trail, Hyrox). */
+  objectives!: EntityTable<RaceObjective, 'id'>
+  /** Schéma 2 : objectifs chiffrés (charge, temps ou distance à atteindre avant une date). */
+  targets!: EntityTable<PerformanceTarget, 'id'>
 
   constructor(name: string = DB_NAME) {
     super(name)
@@ -57,6 +75,11 @@ export class AppDb extends Dexie {
       plans: `${SYNC}, weekStart`,
       injuries: `${SYNC}, zone, status`,
       meta: `${SYNC}, &key`,
+    })
+    // Schéma 2 : seules les tables ajoutées sont déclarées, Dexie reprend celles de la version 1 telles quelles.
+    this.version(2).stores({
+      objectives: `${SYNC}, date`,
+      targets: `${SYNC}, dueDate`,
     })
   }
 }
