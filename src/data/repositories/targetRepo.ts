@@ -4,6 +4,7 @@ import { ELIGIBLE_TESTS, eligibleExercise } from '../../reference/targets/eligib
 import { ALL_RECORD_TESTS } from '../../types/records'
 import { subjectKey, type ManualResult, type PerformanceTarget, type PerformanceTargetInput, type TargetSubject } from '../../types/target'
 import { activeRows, softDelete } from './base'
+import { markReachedTargets } from '../targetCheck'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -95,6 +96,9 @@ export async function addManualResult(id: string, result: ManualResult): Promise
     const next: PerformanceTarget = { ...existing, manualResults: [...existing.manualResults, result], updatedAt: nowIso() }
     await db.targets.put(next)
     return next
+  }).then(async (next) => {
+    const reached = await markReachedTargets(result.date > todayLocal() ? result.date : todayLocal())
+    return reached.find((t) => t.id === next.id) ?? next
   })
 }
 

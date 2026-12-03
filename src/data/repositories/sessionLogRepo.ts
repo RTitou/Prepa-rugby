@@ -1,5 +1,6 @@
 import { db } from '../db'
-import { newSyncFields, nowIso } from '../ids'
+import { newSyncFields, nowIso, todayLocal } from '../ids'
+import { markReachedTargets } from '../targetCheck'
 import type { LoggedSet, SessionLog } from '../../types/plan'
 import { activeRows } from './base'
 import { setSessionDone } from './planRepo'
@@ -70,7 +71,7 @@ export async function saveSessionLog(draft: SessionLogDraft): Promise<SessionLog
 /** Termine la séance : journal « terminee » avec RPE et durée, et séance marquée faite dans la semaine. */
 export async function finishSessionLog(draft: SessionLogDraft, finish: SessionFinish): Promise<SessionLog> {
   assertFinish(finish)
-  return db.transaction('rw', db.sessionLogs, db.plans, async () => {
+  const log = await db.transaction('rw', db.sessionLogs, db.plans, async () => {
     const saved = await saveSessionLog(draft)
     const done: SessionLog = {
       ...saved,
@@ -84,4 +85,7 @@ export async function finishSessionLog(draft: SessionLogDraft, finish: SessionFi
     await setSessionDone(draft.weekStart, draft.sessionId, done.id)
     return done
   })
+  // Les séries de la séance peuvent atteindre un objectif chiffré (1RM estimé).
+  await markReachedTargets(draft.date > todayLocal() ? draft.date : todayLocal())
+  return log
 }
