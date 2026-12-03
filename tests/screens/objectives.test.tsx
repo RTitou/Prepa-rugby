@@ -106,3 +106,53 @@ describe('épreuves parallèles dans les réglages', () => {
     await waitFor(async () => expect((await listObjectives())[0]?.targetTimeSec).toBe(6000))
   })
 })
+
+describe('épreuve dans l’accueil, la semaine et la séance', () => {
+  // 10 km le dimanche 17 janvier 2027 visé en 48 min : semaine du 30 novembre en phase base, J-45.
+  const TEN_K = { ...SEMI, kind: '10km' as const, date: '2027-01-17', targetTimeSec: 2880 }
+
+  it('l’accueil affiche le compte à rebours et la phase, rien sans épreuve en préparation', async () => {
+    renderAt('/')
+    await screen.findByRole('heading', { name: 'Accueil' })
+    await screen.findByText(/Séance du jour/)
+    expect(screen.queryByRole('region', { name: /10 km|Semi/ })).not.toBeInTheDocument()
+  })
+
+  it('compte à rebours : jours restants, phase et objectif', async () => {
+    await addObjective(TEN_K, '2026-12-03')
+    renderAt('/')
+    const card = await screen.findByRole('region', { name: '10 km' })
+    expect(within(card).getByText('Dans 45 jours')).toBeInTheDocument()
+    expect(within(card).getByText(/Phase base · \d+ séances? de course cette semaine · objectif 48 min/)).toBeInTheDocument()
+  })
+
+  it('la semaine suivante montre les séances de course avec leur icône', async () => {
+    const user = userEvent.setup()
+    await addObjective(TEN_K, '2026-12-03')
+    renderAt('/semaine')
+    await screen.findByRole('heading', { name: 'Semaine' })
+    await user.click(screen.getByRole('button', { name: 'Semaine suivante' }))
+    const icons = await screen.findAllByRole('img', { name: 'Course à pied' })
+    expect(icons.length).toBeGreaterThan(0)
+  })
+
+  it('une séance de course affiche son allure et se termine sans charge ; sa charge compte', async () => {
+    const user = userEvent.setup()
+    await addObjective(TEN_K, '2026-12-03')
+    const { ensureWeekPlan } = await import('../../src/data/repositories/planRepo')
+    const plan = await ensureWeekPlan('2026-12-07', '2026-12-03')
+    const run = plan!.days.find((d) => d.session?.kind === 'course')!.session!
+    renderAt(`/seance/${run.id}`)
+    expect(await screen.findByText(/min\/km/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Terminer/ }))
+    await user.type(screen.getByLabelText('RPE de la séance (0 à 10)'), '6')
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la séance' }))
+    const { db } = await import('../../src/data/db')
+    const { loadsFromLogs } = await import('../../src/engine/load/sessionLoad')
+    await waitFor(async () => {
+      const logs = await db.sessionLogs.toArray()
+      expect(logs[0]).toMatchObject({ status: 'terminee', sessionRpe: 6, durationMin: run.durationMin })
+      expect(loadsFromLogs(logs)).toEqual([{ date: run.date, source: 'appli', rpe: 6, durationMin: run.durationMin }])
+    })
+  })
+})
