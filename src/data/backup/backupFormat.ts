@@ -86,7 +86,7 @@ const ROW_CHECKS: Record<TableName, (r: Record<string, unknown>) => boolean> = {
   plans: (r) => isString(r.weekStart) && isString(r.inputHash) && Array.isArray(r.days),
   injuries: (r) => isString(r.zone) && isString(r.status),
   meta: (r) => isString(r.key),
-  objectives: (r) => RACE_KINDS.includes(r.kind as string) && isDate(r.date),
+  objectives: (r) => RACE_KINDS.includes(r.kind as string) && isDate(r.date) && isDate(r.createdOn),
   targets: (r) =>
     isTargetSubject(r.subject) && isNumber(r.targetValue) && isString(r.unit) && isDate(r.startDate) && isDate(r.dueDate) && Array.isArray(r.manualResults),
 }

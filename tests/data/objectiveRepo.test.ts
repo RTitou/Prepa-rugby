@@ -24,6 +24,7 @@ describe('objectiveRepo', () => {
     const created = await addObjective(SEMI, TODAY)
     expect(created.id).toMatch(UUID)
     expect(created.deletedAt).toBeNull()
+    expect(created.createdOn).toBe(TODAY)
     expect(await listObjectives()).toEqual([created])
 
     const updated = await updateObjective(created.id, { targetTimeSec: 6000 }, TODAY)

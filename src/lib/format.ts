@@ -64,7 +64,7 @@ export function formatPrescription(p: PrescribedSet): string {
 
 /** Famille de couleur d'un jour (frise de l'accueil, écran Semaine) : match (rouge), séance (clair), club (gris), repos (sombre). */
 export function dayTone(kind: DayKind): 'match' | 'club' | 'seance' | 'repos' {
-  if (kind === 'match') return 'match'
+  if (kind === 'match' || kind === 'epreuve') return 'match'
   if (kind.startsWith('club')) return 'club'
   if (kind === 'repos') return 'repos'
   return 'seance'
@@ -72,6 +72,7 @@ export function dayTone(kind: DayKind): 'match' | 'club' | 'seance' | 'repos' {
 
 export const DAY_KIND_LABEL: Record<DayKind, string> = {
   match: 'Match',
+  epreuve: 'Épreuve',
   'club-lourd': 'Club (lourd)',
   'club-normal': 'Club',
   seance: 'Séance',

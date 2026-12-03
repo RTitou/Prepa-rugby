@@ -46,6 +46,7 @@ async function seedAll() {
     distanceKm: null,
     elevationM: null,
     hyroxDivision: null,
+    createdOn: '2026-10-05',
   })
   await db.targets.add({
     ...newSyncFields(),

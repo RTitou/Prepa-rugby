@@ -51,6 +51,15 @@ export interface RaceObjective extends SyncFields {
   elevationM: number | null
   /** Hyrox seulement : catégorie (facultative). */
   hyroxDivision: HyroxDivision | null
+  /**
+   * Jour de la saisie (AAAA-MM-JJ), fixé à l'ajout. Point de départ de la progression du volume de course : une épreuve saisie
+   * tard ne démarre pas sur un volume qui suppose des semaines de préparation déjà faites.
+   */
+  createdOn: string
 }
 
-export type RaceObjectiveInput = WithoutSync<RaceObjective>
+/** Saisie d'une épreuve : `createdOn` est fixé par le dépôt. */
+export type RaceObjectiveInput = Omit<WithoutSync<RaceObjective>, 'createdOn'>
+
+/** Épreuve telle que lue par le moteur (entre dans l'empreinte de la semaine). */
+export type RaceLite = Pick<RaceObjective, 'kind' | 'date' | 'name' | 'targetTimeSec' | 'distanceKm' | 'createdOn'>

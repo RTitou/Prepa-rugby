@@ -66,6 +66,7 @@ describe('schéma', () => {
       distanceKm: null,
       elevationM: null,
       hyroxDivision: null,
+      createdOn: '2026-10-05',
     })
     expect(await v2.objectives.where('date').above('2027-01-01').count()).toBe(1)
     v2.close()

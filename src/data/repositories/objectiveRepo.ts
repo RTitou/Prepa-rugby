@@ -40,7 +40,7 @@ export async function listObjectives(from?: string): Promise<RaceObjective[]> {
 export async function addObjective(input: RaceObjectiveInput, today: string = todayLocal()): Promise<RaceObjective> {
   const clean = { ...input, name: input.name?.trim() || null }
   assertObjective(clean, today, true)
-  const created: RaceObjective = { ...newSyncFields(), ...clean }
+  const created: RaceObjective = { ...newSyncFields(), ...clean, createdOn: today }
   await db.objectives.add(created)
   return created
 }
@@ -50,7 +50,7 @@ export async function updateObjective(id: string, changes: Partial<RaceObjective
   return db.transaction('rw', db.objectives, async () => {
     const existing = await db.objectives.get(id)
     if (!existing || existing.deletedAt !== null) throw new Error('Épreuve introuvable.')
-    const next: RaceObjective = { ...existing, ...changes, updatedAt: nowIso() }
+    const next: RaceObjective = { ...existing, ...changes, createdOn: existing.createdOn, updatedAt: nowIso() }
     if (changes.name !== undefined) next.name = changes.name?.trim() || null
     assertObjective(next, today, next.date !== existing.date)
     await db.objectives.put(next)
