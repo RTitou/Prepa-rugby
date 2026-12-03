@@ -14,6 +14,8 @@ import { getProfile } from './repositories/profileRepo'
 import { latestRecords, listRecords } from './repositories/recordsRepo'
 import { getSessionLog, listSessionLogs } from './repositories/sessionLogRepo'
 import { listInjuries } from './repositories/injuryRepo'
+import { listObjectives } from './repositories/objectiveRepo'
+import { listTargets } from './repositories/targetRepo'
 import { getMorningWellness, getSessionRating, listSessionRatings } from './repositories/wellnessRepo'
 import type { RatingKind } from '../types/wellness'
 
@@ -28,6 +30,16 @@ export function useClubDays() {
 
 export function useMatches(from?: string) {
   return useLiveQuery(() => listMatches(from), [from])
+}
+
+/** Épreuves parallèles actives, triées par date ; `from` exclut les épreuves antérieures. */
+export function useObjectives(from?: string) {
+  return useLiveQuery(() => listObjectives(from), [from])
+}
+
+/** Objectifs chiffrés (en cours et atteints), triés par échéance. */
+export function useTargets() {
+  return useLiveQuery(() => listTargets(), [])
 }
 
 export function useRecords() {
