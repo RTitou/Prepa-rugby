@@ -8,6 +8,7 @@ import {
   registerPlanContextProvider,
 } from '../../src/data/repositories/planRepo'
 import { finishSessionLog, getSessionLog, saveSessionLog } from '../../src/data/repositories/sessionLogRepo'
+import { addObjective, removeObjective, updateObjective } from '../../src/data/repositories/objectiveRepo'
 import { addDays } from '../../src/engine/dates'
 import { resetDb, seedProfile } from '../helpers'
 
@@ -149,5 +150,46 @@ describe('points d’extension', () => {
     expect((await planStatus(WEEK, WEEK)).needsGeneration).toBe(true)
     const restored = await ensureWeekPlan(WEEK, WEEK)
     expect(restored!.days.some((d) => d.session)).toBe(true)
+  })
+})
+
+describe('épreuves parallèles', () => {
+  // Semaine du 5 octobre 2026 sans match ; 10 km le dimanche 22 novembre (7 semaines plus tard : phase base).
+  const TEN_K = { kind: '10km' as const, date: '2026-11-22', name: null, targetTimeSec: 2880, distanceKm: null, elevationM: null, hyroxDivision: null }
+
+  it('ajouter, modifier ou supprimer une épreuve régénère les jours à venir et garde la séance faite', async () => {
+    await setClubDays([{ weekday: 2, intensity: 'lourd', durationMin: 90 }])
+    const before = await ensureWeekPlan(WEEK, WEEK)
+    expect(before!.days.some((d) => d.session?.kind === 'course')).toBe(false)
+    const monday = before!.days[0]!.session!
+    const draft = { sessionId: monday.id, date: monday.date, weekStart: WEEK, title: monday.title, warmupDone: true, sets: [] }
+    await saveSessionLog(draft)
+    await finishSessionLog(draft, { sessionRpe: 7, durationMin: 55 })
+
+    const race = await addObjective(TEN_K, WEEK)
+    expect((await planStatus(WEEK, '2026-10-06')).needsGeneration).toBe(true)
+    const withRace = await ensureWeekPlan(WEEK, '2026-10-06')
+    expect(withRace!.days[0]!.session?.id).toBe(monday.id)
+    expect(withRace!.days[0]!.session?.status).toBe('faite')
+    const runs = withRace!.days.filter((d) => d.session?.kind === 'course')
+    expect(runs.length).toBeGreaterThan(0)
+    expect(runs.every((d) => d.date >= '2026-10-06')).toBe(true)
+
+    // Temps visé modifié : l'empreinte change.
+    await updateObjective(race.id, { targetTimeSec: 2700 }, WEEK)
+    expect((await planStatus(WEEK, '2026-10-06')).needsGeneration).toBe(true)
+    await ensureWeekPlan(WEEK, '2026-10-06')
+
+    await removeObjective(race.id)
+    const without = await ensureWeekPlan(WEEK, '2026-10-06')
+    expect(without!.days.some((d) => d.session?.kind === 'course')).toBe(false)
+    expect(without!.days[0]!.session?.status).toBe('faite')
+  })
+
+  it('une épreuve lointaine (au-delà de l’horizon) ne change pas l’empreinte de la semaine', async () => {
+    await setClubDays([{ weekday: 2, intensity: 'lourd', durationMin: 90 }])
+    const plan = await ensureWeekPlan(WEEK, WEEK)
+    await addObjective({ ...TEN_K, date: '2027-09-12' }, WEEK)
+    expect((await planStatus(WEEK, WEEK)).hash).toBe(plan!.inputHash)
   })
 })
