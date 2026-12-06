@@ -11,7 +11,7 @@ import { estimateOneRepMax, isImpreciseEstimate } from '../../engine/progression
 import type { Analysis, Series } from '../../engine/weaknesses/analyze'
 import type { AvailableComparison, Comparison } from '../../engine/weaknesses/compare'
 import { dayMonthShort } from '../../lib/format'
-import { formatRecordValue, parseDecimal, parseDuration } from '../../lib/numbers'
+import { formatMinSecInput, formatRecordValue, parseDecimal, parseDuration } from '../../lib/numbers'
 import { PLAY_LEVELS, type PlayLevel, type Profile } from '../../types/profile'
 import { ALL_RECORD_TESTS, SQUAT_VARIANTS, getRecordTest, type PerformanceRecordInput, type RecordTest, type SquatVariant } from '../../types/records'
 
@@ -150,8 +150,12 @@ function AddForm({ onDone, bodyweight }: { onDone: () => void; bodyweight: numbe
       ) : null}
       {def.kind === 'time' ? (
         <div className="field">
-          <label htmlFor="rec-time">Temps (s ou m:ss)</label>
-          <input id="rec-time" type="text" inputMode="decimal" value={time} onChange={(e) => setTime(e.target.value)} />
+          <label htmlFor="rec-time">{test === 'bronco' ? 'Temps (min:s)' : 'Temps (s)'}</label>
+          {test === 'bronco' ? (
+            <input id="rec-time" type="text" inputMode="numeric" autoComplete="off" placeholder="4:50" value={time} onChange={(e) => setTime(formatMinSecInput(e.target.value))} />
+          ) : (
+            <input id="rec-time" type="text" inputMode="decimal" value={time} onChange={(e) => setTime(e.target.value)} />
+          )}
         </div>
       ) : (
         <div className="field-row">

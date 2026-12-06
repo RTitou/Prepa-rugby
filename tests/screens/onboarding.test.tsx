@@ -103,7 +103,8 @@ describe('premier lancement', () => {
     await user.type(await screen.findByLabelText('Squat : charge (kg)'), '120')
     await user.clear(screen.getByLabelText('Squat : répétitions'))
     await user.type(screen.getByLabelText('Squat : répétitions'), '5')
-    await user.type(screen.getByLabelText('Bronco : temps'), '4:45')
+    await user.type(screen.getByLabelText('Bronco : temps'), '445')
+    expect(screen.getByLabelText('Bronco : temps')).toHaveValue('4:45')
     await next(user)
 
     // Seulement les jours : ni intensité ni durée à saisir, pas d'étape match.

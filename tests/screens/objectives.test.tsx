@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../src/App'
 import { setClubDays } from '../../src/data/repositories/calendarRepo'
 import { addObjective, listObjectives } from '../../src/data/repositories/objectiveRepo'
-import { parseRaceTime } from '../../src/screens/profile/ObjectivesSection'
+import { formatRaceTimeInput, parseRaceTime } from '../../src/screens/profile/ObjectivesSection'
 import { resetDb, seedProfile } from '../helpers'
 
 // Jeudi 3 décembre 2026, 10 h.
@@ -42,12 +42,50 @@ describe('temps visé', () => {
   })
 })
 
+describe('saisie du temps au clavier numérique', () => {
+  it('ajoute les deux-points tout seuls : après le premier chiffre pour une épreuve longue, après deux pour un 10 km', () => {
+    expect(['1', '14', '145', '1450', '14500', '123000'].map((d) => formatRaceTimeInput(d, 'semi'))).toEqual(['1', '1:4', '1:45', '1:45:0', '1:45:00', '12:30:00'])
+    expect(['4', '48', '483', '4830', '10230'].map((d) => formatRaceTimeInput(d, '10km'))).toEqual(['4', '48', '48:3', '48:30', '1:02:30'])
+    expect(formatRaceTimeInput('1h45', 'marathon')).toBe('1:45')
+    expect(formatRaceTimeInput('1:45:00:99', 'semi')).toBe('14:50:09')
+    expect(parseRaceTime(formatRaceTimeInput('14500', 'semi'), 'semi')).toBe(6300)
+    expect(parseRaceTime(formatRaceTimeInput('4830', '10km'), '10km')).toBe(2910)
+  })
+
+  it('taper 145 pour un semi affiche 1:45 et enregistre 1 h 45', async () => {
+    const user = userEvent.setup()
+    renderAt('/profil')
+    const section = await screen.findByRole('region', { name: 'Épreuves parallèles' })
+    expect(within(section).getByText('Aucune épreuve prévue')).toBeInTheDocument()
+    await user.click(within(section).getByRole('button', { name: '+ Ajouter une épreuve' }))
+    const form = within(section).getByRole('form', { name: 'Nouvelle épreuve' })
+    await user.click(within(form).getByLabelText('Semi-marathon'))
+    await user.type(within(form).getByLabelText('Date'), '2027-04-11')
+    await user.type(within(form).getByLabelText('Temps visé (facultatif)'), '145')
+    expect(within(form).getByLabelText('Temps visé (facultatif)')).toHaveValue('1:45')
+    await user.click(within(form).getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(async () => expect((await listObjectives())[0]?.targetTimeSec).toBe(6300))
+    expect(await within(section).findByText(/Semi-marathon · J-129/)).toBeInTheDocument()
+  })
+})
+
+describe('réglages repliables', () => {
+  it('chaque section est repliée par défaut avec un résumé d’une ligne', async () => {
+    renderAt('/profil')
+    const club = await screen.findByRole('region', { name: 'Entraînements du club' })
+    expect(club.querySelector('details')).not.toHaveAttribute('open')
+    expect(within(club).getByText('mar. (lourd) · jeu.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Profil' })).getByText(/kg · Fédérale/)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Phase de saison' })).getByText('En saison', { selector: '.settings__value' })).toBeInTheDocument()
+  })
+})
+
 describe('épreuves parallèles dans les réglages', () => {
   it('ajoute un semi avec un temps visé : il apparaît dans la liste avec le compte à rebours et la phase', async () => {
     const user = userEvent.setup()
     renderAt('/profil')
     const section = await screen.findByRole('region', { name: 'Épreuves parallèles' })
-    expect(within(section).getByText('Aucune épreuve prévue.')).toBeInTheDocument()
+    expect(within(section).getByText('Aucune épreuve prévue')).toBeInTheDocument()
     await user.click(within(section).getByRole('button', { name: '+ Ajouter une épreuve' }))
     const form = within(section).getByRole('form', { name: 'Nouvelle épreuve' })
     await user.click(within(form).getByLabelText('Semi-marathon'))
@@ -87,7 +125,7 @@ describe('épreuves parallèles dans les réglages', () => {
     const section = await screen.findByRole('region', { name: 'Épreuves parallèles' })
     expect(await within(section).findByText(/Épreuve longue en pleine saison de rugby/)).toBeInTheDocument()
     await user.click(within(section).getByRole('button', { name: 'Supprimer' }))
-    expect(await within(section).findByText('Aucune épreuve prévue.')).toBeInTheDocument()
+    expect(await within(section).findByText('Aucune épreuve prévue')).toBeInTheDocument()
     expect(await listObjectives()).toHaveLength(0)
   })
 

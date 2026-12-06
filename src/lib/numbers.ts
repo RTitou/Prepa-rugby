@@ -6,6 +6,15 @@ export function parseDecimal(raw: string): number | null {
 }
 
 /** Durée en secondes : « 1,85 », « 12.4 » ou « 4:45 » (minutes:secondes). */
+/**
+ * Saisie d'un temps en minutes:secondes (Bronco) au clavier numérique, qui n'a pas de « : » : ajouté après le premier chiffre.
+ * « 4 » → « 4 », « 45 » → « 4:5 », « 452 » → « 4:52 ». Le Bronco se court en moins de 10 minutes : trois chiffres au plus.
+ */
+export function formatMinSecInput(raw: string): string {
+  const d = raw.replace(/\D/g, '').slice(0, 3)
+  return d.length <= 1 ? d : `${d[0]}:${d.slice(1)}`
+}
+
 export function parseDuration(raw: string): number | null {
   const text = raw.trim()
   const m = /^(\d+):([0-5]?\d(?:[.,]\d+)?)$/.exec(text)

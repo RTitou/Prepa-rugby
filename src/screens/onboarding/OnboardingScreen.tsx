@@ -17,6 +17,7 @@ import {
   type ProfileDraft,
 } from '../shared/profileDraft'
 import { emptyRecordDrafts, recordDraftsToInputs, type RecordDrafts } from './recordsDraft'
+import { formatMinSecInput } from '../../lib/numbers'
 
 const STEP_TITLES = [
   'Qui es-tu ?',
@@ -181,9 +182,10 @@ function RecordsStep({ drafts, onChange }: { drafts: RecordDrafts; onChange: (ne
                 <input
                   id={`${def.test}-time`}
                   type="text"
-                  inputMode="decimal"
+                  inputMode={def.test === 'bronco' ? 'numeric' : 'decimal'}
+                  placeholder={def.test === 'bronco' ? '4:50' : undefined}
                   value={d.time}
-                  onChange={(e) => patch({ time: e.target.value })}
+                  onChange={(e) => patch({ time: def.test === 'bronco' ? formatMinSecInput(e.target.value) : e.target.value })}
                 />
               </div>
             )}
