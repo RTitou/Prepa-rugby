@@ -103,6 +103,8 @@ export type ExerciseCategory =
   | 'cou'
   | 'ischios-excentrique'
   | 'prevention'
+  /** Course à pied d'une épreuve parallèle et cardio sans impact qui la remplace en cas de blessure. */
+  | 'course'
 
 export const EXERCISE_CATEGORIES: readonly { value: ExerciseCategory; label: string }[] = [
   { value: 'force-bas', label: 'Force du bas du corps' },
@@ -116,6 +118,7 @@ export const EXERCISE_CATEGORIES: readonly { value: ExerciseCategory; label: str
   { value: 'cou', label: 'Cou' },
   { value: 'ischios-excentrique', label: 'Ischios en excentrique' },
   { value: 'prevention', label: 'Prévention' },
+  { value: 'course', label: 'Course à pied (épreuves)' },
 ]
 
 export type ImpactLevel = 'faible' | 'moyen' | 'fort'
@@ -146,6 +149,7 @@ export type Equipment =
   | 'piscine'
   | 'rouleau'
   | 'glissieres'
+  | 'sac-lest'
 
 export interface Exercise {
   /** Identifiant stable : ne jamais le renommer (référencé par les séances enregistrées). */

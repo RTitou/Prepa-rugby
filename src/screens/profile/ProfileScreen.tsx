@@ -13,6 +13,7 @@ import { formatRecordValue } from '../../lib/numbers'
 import type { Match } from '../../types/calendar'
 import { RECORD_TESTS, type PerformanceRecord, type RecordTest } from '../../types/records'
 import BackupSection from './BackupSection'
+import ObjectivesSection from './ObjectivesSection'
 import ClubDaysEditor, { clubDraftsFromDays, clubDraftsToInputs, type ClubDayDraft } from '../shared/ClubDaysEditor'
 import { BodyFields, IdentityFields, LevelFields, PositionFields } from '../shared/ProfileFields'
 import { draftFromProfile, draftToProfileInput, validateDraft, type ProfileDraft } from '../shared/profileDraft'
@@ -36,6 +37,7 @@ export default function ProfileScreen() {
         <>
           <ProfileForm profile={profile} />
           <GoalsSection profile={profile} />
+          <ObjectivesSection phase={profile.trainingPhase} />
           <PhaseSection profile={profile} />
           <ClubForm days={clubDays} />
           <MatchesSection matches={matches} />

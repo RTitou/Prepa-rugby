@@ -4,6 +4,7 @@ import { BACKUP_MIGRATIONS, BackupError, parseBackup, type BackupFile } from '..
 import { backupFileName, buildBackup, exportBackup } from '../../src/data/backup/exportData'
 import { importBackupText, replaceAllData } from '../../src/data/backup/importData'
 import { db, SCHEMA_VERSION, TABLE_NAMES } from '../../src/data/db'
+import { newSyncFields } from '../../src/data/ids'
 import { addMatch, setClubDays } from '../../src/data/repositories/calendarRepo'
 import { declareInjury, healInjury, removeInjury } from '../../src/data/repositories/injuryRepo'
 import { getMeta, setMeta } from '../../src/data/repositories/metaRepo'
@@ -31,6 +32,30 @@ async function seedAll() {
   await healInjury(knee.id, '2026-10-04')
   const shoulder = await declareInjury({ zone: 'epaule', declaredOn: '2026-10-03', severeSigns: [] })
   await removeInjury(shoulder.id)
+  // Schéma 2 : une épreuve et un objectif chiffré (écrits directement, avant la génération de la semaine qu'ils influencent).
+  await db.objectives.add({
+    ...newSyncFields(),
+    kind: 'semi',
+    date: '2027-04-11',
+    name: 'Semi de Lyon',
+    targetTimeSec: 6300,
+    distanceKm: null,
+    elevationM: null,
+    hyroxDivision: null,
+    createdOn: '2026-10-05',
+  })
+  await db.targets.add({
+    ...newSyncFields(),
+    subject: { kind: 'exercise', exerciseId: 'back-squat' },
+    targetValue: 140,
+    unit: 'kg',
+    startValue: 128,
+    startDate: '2026-10-05',
+    dueDate: '2027-01-04',
+    origin: 'joueur',
+    achievedAt: null,
+    manualResults: [{ date: '2026-10-06', loadKg: 115, reps: 4 }],
+  })
   const plan = await ensureWeekPlan(WEEK, WEEK)
   const s = plan!.days.find((d) => d.session)!.session!
   await saveSessionLog({ sessionId: s.id, date: s.date, weekStart: WEEK, title: s.title, warmupDone: true, sets: [] })
@@ -154,18 +179,36 @@ describe('import', () => {
     expect(await snapshot()).toEqual(before)
   })
 
-  it('migre une ancienne version (simulée) ou la refuse explicitement', async () => {
+  it('migre un vrai fichier au schéma 1 (sans les tables du schéma 2) ou le refuse explicitement', async () => {
     await seedAll()
     const good = await buildBackup()
-    const old = JSON.stringify({ ...good, schemaVersion: 1 })
-    const migrated = parseBackup(old, {
-      currentVersion: 2,
-      migrations: { 1: (t) => ({ ...t, records: t.records.map((r) => ({ ...r, migrated: true })) }) },
-    })
+    const v1Tables = Object.fromEntries(Object.entries(good.tables).filter(([name]) => name !== 'objectives' && name !== 'targets'))
+    const old = JSON.stringify({ ...good, schemaVersion: 1, tables: v1Tables })
+    const migrated = parseBackup(old)
     expect(migrated.schemaVersion).toBe(2)
+    expect(migrated.tables.objectives).toEqual([])
+    expect(migrated.tables.targets).toEqual([])
+    expect(migrated.tables.records).toEqual(good.tables.records)
+    expect(() => parseBackup(old, { migrations: {} })).toThrow(/non migrable/)
+    expect(Object.keys(BACKUP_MIGRATIONS)).toEqual(['1'])
+  })
+
+  it('exige les tables du schéma 2 dans un fichier au schéma 2', async () => {
+    await seedAll()
+    const good = await buildBackup()
+    const text = JSON.stringify({ ...good, tables: { ...good.tables, objectives: undefined } })
+    expect(() => parseBackup(text)).toThrow(/« objectives »/)
+  })
+
+  it('applique une migration future simulée après celle du schéma 1', async () => {
+    await seedAll()
+    const good = await buildBackup()
+    const migrated = parseBackup(JSON.stringify(good), {
+      currentVersion: 3,
+      migrations: { 2: (t) => ({ ...t, records: t.records.map((r) => ({ ...r, migrated: true })) }) },
+    })
+    expect(migrated.schemaVersion).toBe(3)
     expect(migrated.tables.records.every((r) => r.migrated === true)).toBe(true)
-    expect(() => parseBackup(old, { currentVersion: 2, migrations: {} })).toThrow(/non migrable/)
-    expect(Object.keys(BACKUP_MIGRATIONS)).toHaveLength(0)
   })
 })
 

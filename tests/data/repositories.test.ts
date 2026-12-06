@@ -1,3 +1,4 @@
+import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AppDb, db } from '../../src/data/db'
 import {
@@ -21,11 +22,55 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 beforeEach(resetDb)
 
 describe('schéma', () => {
-  it('déclare la version 1 et toutes les tables prévues pour les phases suivantes', () => {
-    expect(db.verno).toBe(1)
+  it('déclare la version 2 : les 9 tables du schéma 1 plus les épreuves et les objectifs chiffrés', () => {
+    expect(db.verno).toBe(2)
     expect(db.tables.map((t) => t.name).sort()).toEqual(
-      ['clubDays', 'injuries', 'matches', 'meta', 'plans', 'profile', 'records', 'sessionLogs', 'wellness'].sort(),
+      ['clubDays', 'injuries', 'matches', 'meta', 'plans', 'profile', 'records', 'sessionLogs', 'wellness', 'objectives', 'targets'].sort(),
     )
+  })
+
+  it('ouvre une base existante au schéma 1 sans perte et y ajoute les tables vides', async () => {
+    const name = 'upgrade-v1-v2'
+    const SYNC = 'id, updatedAt, deletedAt'
+    // Base telle que la crée la version 1 de l'appli.
+    const v1 = new Dexie(name)
+    v1.version(1).stores({
+      profile: SYNC,
+      clubDays: `${SYNC}, weekday`,
+      matches: `${SYNC}, date`,
+      records: `${SYNC}, test, date, [test+date]`,
+      wellness: `${SYNC}, date, kind`,
+      sessionLogs: `${SYNC}, date`,
+      plans: `${SYNC}, weekStart`,
+      injuries: `${SYNC}, zone, status`,
+      meta: `${SYNC}, &key`,
+    })
+    const match = { id: 'm-1', updatedAt: '2026-10-05T08:00:00.000Z', deletedAt: null, date: '2026-10-10', time: null }
+    await v1.table('matches').add(match)
+    v1.close()
+
+    const v2 = new AppDb(name)
+    await v2.open()
+    expect(v2.verno).toBe(2)
+    expect(await v2.matches.toArray()).toEqual([match])
+    expect(await v2.objectives.count()).toBe(0)
+    expect(await v2.targets.count()).toBe(0)
+    await v2.objectives.add({
+      id: 'o-1',
+      updatedAt: '2026-10-05T08:00:00.000Z',
+      deletedAt: null,
+      kind: '10km',
+      date: '2027-03-14',
+      name: null,
+      targetTimeSec: null,
+      distanceKm: null,
+      elevationM: null,
+      hyroxDivision: null,
+      createdOn: '2026-10-05',
+    })
+    expect(await v2.objectives.where('date').above('2027-01-01').count()).toBe(1)
+    v2.close()
+    await Dexie.delete(name)
   })
 })
 

@@ -24,6 +24,10 @@ import { composeSession } from './composeSession'
 import { composeAtp } from './composeAtp'
 import { ATP_WEEK } from '../../reference/atp/sessions'
 import { OFFSEASON_WEEKS } from '../config'
+import { RACE_PLANS, TAPER_LOWER_BODY_SETS_FACTOR, raceCategory } from '../../reference/objectives/phases'
+import type { RaceLite } from '../../types/objective'
+import { composeRace, composeRun, raceName } from '../objectives/composeRun'
+import { raceFlags, raceRecovery, raceWeekPlan, type PlannedRun, type RaceRecovery } from '../objectives/periodize'
 
 export interface ClubLite {
   weekday: Weekday
@@ -63,6 +67,8 @@ interface Cell {
   sincePrev: number | null
   toNext: number | null
   isMatch: boolean
+  /** Jour d'une épreuve parallèle (traitée comme un match pour le placement). */
+  isRace: boolean
   club: ClubLite | null
   locked: DayPlan | null
   past: boolean
@@ -88,8 +94,8 @@ function compare(a: readonly number[], b: readonly number[]): number {
   return 0
 }
 
-function baseKind(cell: Cell): DayKind {
-  if (cell.isMatch) return 'match'
+function baseKind(cell: Cell, rugbyMatch: boolean): DayKind {
+  if (cell.isMatch) return cell.isRace && !rugbyMatch ? 'epreuve' : 'match'
   if (cell.club) return cell.club.intensity === 'lourd' ? 'club-lourd' : 'club-normal'
   return 'repos'
 }
@@ -110,6 +116,31 @@ function slotPlan(level: ReturnType<typeof startingLevel>, target: number): Sess
 /** Les séances de force bas du corps et de puissance doivent respecter l'écart de 48 h autour d'un match. */
 function needsMatchGap(slot: SessionSlot): boolean {
   return slot === 'bas-force' || slot === 'puissance'
+}
+
+/** Épreuves parallèles lues comme des matchs pour le placement (48 h, veille, lendemain). */
+function racesAsMatches(races: readonly RaceLite[]): MatchLite[] {
+  return races.map((r) => ({ date: r.date, time: null }))
+}
+
+/**
+ * Force lourde du bas du corps autour des épreuves : au plus tard `lastHeavyLegsDaysBefore` jours avant (4 jours avant un semi,
+ * un marathon ou un trail), et pas pendant les jours sans intensité qui suivent (veille objectifs parallèles § 4 et § 1.3).
+ */
+function legsOkAroundRaces(date: string, races: readonly RaceLite[]): boolean {
+  return races.every((r) => {
+    const plan = RACE_PLANS[raceCategory(r.kind, r.distanceKm)]
+    if (r.date > date) return diffDays(date, r.date) >= plan.lastHeavyLegsDaysBefore
+    if (r.date < date) return diffDays(r.date, date) > plan.noIntenseDaysAfter
+    return false
+  })
+}
+
+/** Course permise ce jour après une épreuve : rien avant la reprise légère, rien d'intense pendant la récupération. */
+function runAllowedAfterRace(date: string, run: PlannedRun, recovery: RaceRecovery | null): boolean {
+  if (!recovery) return true
+  if (date < recovery.easyRunFrom) return false
+  return !(run.quality && date <= recovery.noIntenseUntil)
 }
 
 /**
@@ -146,6 +177,11 @@ function buildOffseasonWeek(input: BuildWeekInput, week: number): BuiltWeek {
   const suspended = context?.suspended === true
   const injuryZones = context?.injuryZones ?? []
   const painZones = context?.painZones ?? []
+  // Épreuve parallèle pendant l'intersaison : le jour conditioning ATP devient la séance de qualité de course.
+  const races = profile.objectives ?? []
+  const raceWeek = races.length > 0 ? raceWeekPlan(weekStart, races, input.matches, true) : null
+  const qualityRun = raceWeek?.runs.find((r) => r.quality) ?? null
+  const recovery = races.length > 0 ? raceRecovery(weekStart, races) : null
 
   const days: DayPlan[] = weekDates(weekStart).map((date, i) => {
     const locked = lockedByDate.get(date)
@@ -161,14 +197,30 @@ function buildOffseasonWeek(input: BuildWeekInput, week: number): BuiltWeek {
       if (suspended) reasons.push(reason('plan-suspendu', 'Plan suspendu : aucune séance prévue.'))
       if (club) reasons.push(reason('intersaison-club', 'Intersaison : ton entraînement club n’est pas compté dans la semaine type ATP.'))
       if (!suspended) {
-        const raw =
-          day === 'conditioning' && context?.lightConditioning
-            ? { ...composeSession({ date, slot: 'conditionnement', index: 0, profile, rotation: 0, deload: false, includeSpeed: false, context }), programWeek: week }
-            : composeAtp({ date, day, week, profile, ...(context ? { context } : {}) })
+        const race = races.find((r) => r.date === date)
+        const raw = race
+          ? composeRace({ date, race, category: raceCategory(race.kind, race.distanceKm), ...(context ? { context } : {}) })
+          : day === 'conditioning' && raceWeek && qualityRun && runAllowedAfterRace(date, qualityRun, recovery)
+            ? {
+                ...composeRun({
+                  date,
+                  run: qualityRun,
+                  pilot: raceWeek.pilot,
+                  rotation: isoWeekNumber(weekStart),
+                  baseDeload: raceWeek.baseDeload,
+                  reasons: [reason('qualite-remplace-conditionnement', `Préparation de ${raceName(raceWeek.pilot.race)} : la séance de qualité de course remplace le conditioning ATP.`)],
+                  ...(context ? { context } : {}),
+                }),
+                programWeek: week,
+              }
+            : day === 'conditioning' && context?.lightConditioning
+              ? { ...composeSession({ date, slot: 'conditionnement', index: 0, profile, rotation: 0, deload: false, includeSpeed: false, context }), programWeek: week }
+              : composeAtp({ date, day, week, profile, ...(context ? { context } : {}) })
         session = applyInjuriesToWarmup(applyInjuries(raw, injuryZones, profile.liftingExperience), injuryZones, painZones)
       }
     }
-    const kind: DayKind = session ? (session.kind === 'recuperation' ? 'recuperation' : 'seance') : 'repos'
+    const isRaceDay = races.some((r) => r.date === date)
+    const kind: DayKind = isRaceDay ? 'epreuve' : session ? (session.kind === 'recuperation' ? 'recuperation' : 'seance') : 'repos'
     return {
       date,
       weekday,
@@ -182,13 +234,22 @@ function buildOffseasonWeek(input: BuildWeekInput, week: number): BuiltWeek {
       locked: past,
     }
   })
-  return { weekStart, isDeload: false, hasMatch: false, days, flags: [] }
+  return { weekStart, isDeload: false, hasMatch: false, days, flags: races.length > 0 ? raceFlags(weekStart, races, input.matches, true) : [] }
 }
 
 function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
   const { weekStart, today, profile, context } = input
   const dates = weekDates(weekStart)
   const hasMatch = weekHasMatch(weekStart, input.matches)
+  // Épreuves parallèles : le jour de l'épreuve est traité comme un match pour le placement (plan.md, décision « comme un match »).
+  const races = profile.objectives ?? []
+  const events = races.length > 0 ? [...input.matches, ...racesAsMatches(races)] : input.matches
+  const raceDates = new Set(races.map((r) => r.date))
+  const rugbyMatchDates = new Set(input.matches.map((m) => m.date))
+  const hasEvent = races.length > 0 ? weekHasMatch(weekStart, events) : hasMatch
+  const raceWeek = races.length > 0 ? raceWeekPlan(weekStart, races, input.matches) : null
+  const recovery = races.length > 0 ? raceRecovery(weekStart, races) : null
+  const tapering = raceWeek !== null && (raceWeek.pilot.phase === 'affutage' || raceWeek.pilot.phase === 'epreuve')
   const isDeload = context?.forceDeload === true || isScheduledDeload(input.cycleIndex)
   const level = startingLevel(profile.liftingExperience)
   const lockedByDate = new Map((input.locked ?? []).map((d) => [d.date, d]))
@@ -196,16 +257,17 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
 
   const cells: Cell[] = dates.map((date) => {
     const weekday = weekdayOf(date)
-    const dist = matchDistance(date, input.matches)
+    const dist = matchDistance(date, events)
     const past = date < today
     const lockedDay = lockedByDate.get(date) ?? null
     return {
       date,
       weekday,
-      md: mdOffset(date, input.matches),
+      md: mdOffset(date, events),
       sincePrev: dist.sincePrev,
       toNext: dist.toNext,
       isMatch: dist.isMatchDay,
+      isRace: raceDates.has(date),
       club: clubByWeekday.get(weekday) ?? null,
       locked: lockedDay,
       past,
@@ -224,8 +286,8 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
   const placedDates = new Set(lockedSessions.map((s) => s.date))
 
   // --- Nombre et nature des séances de musculation (RC-4.2, RC-5.1) ---
-  let target = hasMatch ? MUSCU_SESSIONS_WITH_MATCH : MUSCU_SESSIONS_NO_MATCH
-  if (hasMatch && context?.extraMuscuSession) target += 1
+  let target = hasEvent ? MUSCU_SESSIONS_WITH_MATCH : MUSCU_SESSIONS_NO_MATCH
+  if (hasEvent && context?.extraMuscuSession) target += 1
   target = Math.min(target, level.maxMuscuSessions, context?.maxMuscuSessions ?? Infinity)
   // RC-7.2 : deux matchs à moins de 72 h, aucune musculation, uniquement de la récupération.
   if (recoveryMode) target = 0
@@ -254,7 +316,7 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
       let effectiveSlot = slot
       const reasons: PlanReason[] = []
       // RC 7.3 : après un match joué 60 min ou plus, pas de jambes lourdes avant le retour du ressenti à la normale.
-      const legsFree = (c: Cell) => legsBlockedUntil === undefined || c.date > legsBlockedUntil
+      const legsFree = (c: Cell) => (legsBlockedUntil === undefined || c.date > legsBlockedUntil) && (races.length === 0 || legsOkAroundRaces(c.date, races))
       const gapOk = (c: Cell) =>
         (c.sincePrev === null || c.sincePrev >= MIN_DAYS_LOWER_HEAVY_FROM_MATCH) &&
         (c.toNext === null || c.toNext >= MIN_DAYS_LOWER_HEAVY_FROM_MATCH) &&
@@ -310,7 +372,8 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
   // --- Conditionnement en semaine sans match, un jour séparé de la puissance (RC-5.4) ---
   const conditioning = new Set<string>()
   const repeatedSprintDates = new Set<string>()
-  if (!suspended && !hasMatch && !recoveryMode) {
+  const runQuality = raceWeek?.runs.some((r) => r.quality) === true
+  if (!suspended && !hasEvent && !recoveryMode && !runQuality) {
     const powerDays = (): string[] => [
       ...[...placement.entries()].filter(([, p]) => p.slot === 'puissance' || p.slot === 'bas-force').map(([d]) => d),
       ...lockedMuscu.filter((s) => s.slot === 'puissance' || s.slot === 'bas-force').map((s) => s.date),
@@ -320,7 +383,13 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
     for (let n = 0; n < conditioningCount; n++) {
       const taken = new Set([...placement.keys(), ...conditioning, ...placedDates])
       const options = cells.filter(
-        (c) => free(c) && !taken.has(c.date) && !c.isMatch && c.club?.intensity !== 'lourd' && c.sincePrev !== 1,
+        (c) =>
+          free(c) &&
+          !taken.has(c.date) &&
+          !c.isMatch &&
+          c.club?.intensity !== 'lourd' &&
+          c.sincePrev !== 1 &&
+          (recovery === null || c.date > recovery.noIntenseUntil),
       )
       if (options.length === 0) break
       const best = [...options].sort(
@@ -337,12 +406,69 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
     }
   }
 
+  // --- Course d'une épreuve parallèle : créneaux restants, jamais à MD-1, MD+1, jour de match ou de club lourd ---
+  const runPlacement = new Map<string, PlannedRun>()
+  const runFlags: WeekFlag[] = []
+  if (raceWeek && !suspended && !recoveryMode) {
+    const remaining = [...raceWeek.runs]
+    // Séances de course déjà faites ou commencées cette semaine : elles comptent.
+    for (const s of lockedSessions.filter((x) => x.kind === 'course' && x.slot !== 'epreuve')) {
+      const slotOf = (r: PlannedRun) => (r.type === 'footing' ? 'course-facile' : r.type === 'sortie-longue' ? 'course-longue' : r.type === 'hyrox-enchainement' ? 'hyrox' : 'course-qualite')
+      const i = remaining.findIndex((r) => slotOf(r) === s.slot)
+      remaining.splice(i === -1 ? remaining.length - 1 : i, 1)
+    }
+    for (const run of remaining) {
+      const taken = new Set([...placement.keys(), ...conditioning, ...placedDates, ...runPlacement.keys()])
+      const options = cells.filter(
+        (c) =>
+          free(c) &&
+          !taken.has(c.date) &&
+          !c.isMatch &&
+          c.club?.intensity !== 'lourd' &&
+          c.toNext !== 1 &&
+          c.sincePrev !== 1 &&
+          !(run.quality && c.club) &&
+          // Qualité et sortie longue : pas à MD-2 non plus, pour arriver frais au match ou à l'épreuve (choix prudent, niveau C).
+          (run.type === 'footing' || c.toNext === null || c.toNext >= 3) &&
+          runAllowedAfterRace(c.date, run, recovery),
+      )
+      if (options.length === 0) {
+        runFlags.push({
+          code: 'course-sans-creneau',
+          source: 'objectif',
+          text: `Pas de créneau libre pour ${run.type === 'sortie-longue' ? 'ta sortie longue' : run.quality ? 'ta séance de qualité' : 'un footing'} cette semaine : le rugby passe d’abord.`,
+          dates: [],
+        })
+        continue
+      }
+      const others = [...placement.keys(), ...conditioning, ...placedDates, ...runPlacement.keys()]
+      const best = [...options].sort(
+        (a, b) => compare([a.club ? 1 : 0, -minDistance(a.date, others)], [b.club ? 1 : 0, -minDistance(b.date, others)]) || a.date.localeCompare(b.date),
+      )[0]!
+      runPlacement.set(best.date, run)
+    }
+  }
+
   // --- Composition des séances ---
   const rotation = isoWeekNumber(weekStart)
   const muscuDates = [...placement.keys(), ...lockedMuscu.map((s) => s.date)].sort()
   const injuryZones = context?.injuryZones ?? []
   // Blessures actives (RC-8.4) : exclusion et substitution appliquées à chaque séance composée.
   const painZones = context?.painZones ?? []
+  // Affûtage : musculation du bas du corps à 50 % des séries et RPE plafonné à 8, haut du corps inchangé (veille § 4, niveau C).
+  const taperLegs = (slot: SessionSlot) => tapering && (slot === 'bas-force' || slot === 'puissance' || slot === 'corps-entier')
+  const taperContext = (slot: SessionSlot): PlanContext | undefined =>
+    taperLegs(slot)
+      ? {
+          ...context,
+          volumeFactor: Math.min(context?.volumeFactor ?? 1, TAPER_LOWER_BODY_SETS_FACTOR),
+          maxTargetRpe: Math.min(context?.maxTargetRpe ?? 10, 8),
+        }
+      : context
+  const taperReasons = (slot: SessionSlot): PlanReason[] =>
+    taperLegs(slot) && raceWeek
+      ? [{ code: 'affutage-muscu', source: 'objectif', text: `Affûtage avant ${raceName(raceWeek.pilot.race)} : moitié moins de séries pour les jambes, charge gardée.` }]
+      : []
   const compose = (cell: Cell, slot: SessionSlot, reasons: PlanReason[], repeatedSprints = false): Session =>
     applyInjuriesToWarmup(
       applyInjuries(
@@ -356,9 +482,9 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
           cycleIndex: input.cycleIndex,
           toNextMatch: cell.toNext,
           includeSpeed: speedDates.has(cell.date),
-          ...(context ? { context } : {}),
+          ...(taperContext(slot) ? { context: taperContext(slot)! } : {}),
           ...(repeatedSprints ? { repeatedSprints: true } : {}),
-          reasons,
+          reasons: [...reasons, ...taperReasons(slot)],
         }),
         injuryZones,
         profile.liftingExperience,
@@ -367,7 +493,25 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
       painZones,
     )
 
+  const adapt = (session: Session): Session =>
+    applyInjuriesToWarmup(applyInjuries(session, injuryZones, profile.liftingExperience), injuryZones, painZones)
+  const qualityReplaces = raceWeek !== null && !hasEvent
   for (const cell of cells) {
+    const race = cell.isRace ? races.find((r) => r.date === cell.date) : undefined
+    if (race && free(cell) && !suspended && !placedDates.has(cell.date)) {
+      cell.session = adapt(composeRace({ date: cell.date, race, category: raceCategory(race.kind, race.distanceKm), ...(context ? { context } : {}) }))
+      continue
+    }
+    const run = runPlacement.get(cell.date)
+    if (run && raceWeek) {
+      const reasons: PlanReason[] = []
+      if (cell.club) reasons.push(reason('jour-club', 'Même jour qu’un entraînement club normal : aucun autre créneau libre, footing facile seulement.'))
+      if (run.quality && qualityReplaces) {
+        reasons.push({ code: 'qualite-remplace-conditionnement', source: 'objectif', text: 'Séance de qualité de course à la place du conditionnement rugby : pas de cumul.' })
+      }
+      cell.session = adapt(composeRun({ date: cell.date, run, pilot: raceWeek.pilot, rotation, baseDeload: raceWeek.baseDeload, reasons, ...(context ? { context } : {}) }))
+      continue
+    }
     if (placement.has(cell.date)) {
       const p = placement.get(cell.date)!
       cell.session = compose(cell, p.slot, p.reasons)
@@ -384,15 +528,17 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
 
   const days: DayPlan[] = cells.map((cell) => {
     if (cell.locked) return { ...cell.locked, locked: true }
-    const kind: DayKind = cell.session
+    const kind: DayKind = cell.isRace
+      ? baseKind(cell, rugbyMatchDates.has(cell.date))
+      : cell.session
       ? cell.club
-        ? baseKind(cell)
+        ? baseKind(cell, rugbyMatchDates.has(cell.date))
         : cell.session.kind === 'recuperation'
           ? 'recuperation'
           : cell.session.kind === 'activation'
             ? 'activation'
             : 'seance'
-      : baseKind(cell)
+      : baseKind(cell, rugbyMatchDates.has(cell.date))
     const matchRow = cell.isMatch ? input.matches.find((m) => m.date === cell.date) : undefined
     const reasons: PlanReason[] = []
     if (suspended && !cell.past) reasons.push(reason('plan-suspendu', 'Plan suspendu : aucune séance prévue.'))
@@ -404,14 +550,14 @@ function buildSeasonWeek(input: BuildWeekInput): BuiltWeek {
       mdLabel: mdLabel(cell.md),
       kind,
       club: cell.club ? { intensity: cell.club.intensity, durationMin: cell.club.durationMin } : null,
-      match: cell.isMatch ? { time: matchRow?.time ?? null } : null,
+      match: cell.isMatch && rugbyMatchDates.has(cell.date) ? { time: matchRow?.time ?? null } : null,
       session: cell.session,
       reasons,
       locked: cell.past,
     }
   })
 
-  const flags: WeekFlag[] = closeMatchFlags(weekStart, input.matches)
+  const flags: WeekFlag[] = [...closeMatchFlags(weekStart, input.matches), ...(races.length > 0 ? raceFlags(weekStart, races, input.matches) : []), ...runFlags]
   if (recoveryMode && flags.length > 0) {
     flags.push({
       code: 'surcharge',

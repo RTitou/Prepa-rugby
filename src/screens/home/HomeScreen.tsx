@@ -1,11 +1,16 @@
 import { Link } from 'react-router'
 import Icon from '../../components/Icon'
 import Sparkline from '../../components/Sparkline'
-import { useMorningWellness, useProfile, useRecordsAnalysis, useWeekPlan } from '../../data/hooks'
+import { useMorningWellness, useObjectives, useProfile, useRecordsAnalysis, useTargetViews, useUncelebratedTargets, useWeekPlan } from '../../data/hooks'
+import { formatTargetValue, markCelebrated, subjectLabel } from '../../data/targetViews'
 import { programWeek } from '../../engine/season'
 import WeekendMatch from '../shared/WeekendMatch'
 import { todayLocal } from '../../data/ids'
-import { mondayOf } from '../../engine/dates'
+import { diffDays, mondayOf } from '../../engine/dates'
+import { formatRaceTime } from '../../engine/objectives/pace'
+import { pilotRace } from '../../engine/objectives/periodize'
+import { RACE_PHASE_LABELS } from '../../reference/objectives/phases'
+import { raceKindLabel } from '../../types/objective'
 import { totalScore } from '../../engine/load/wellnessScore'
 import { DAY_KIND_LABEL, dateLong, dayMonthShort, dayTone, weekdayShort } from '../../lib/format'
 import { formatRecordValue } from '../../lib/numbers'
@@ -69,7 +74,7 @@ function TodayCard({ day }: { day: DayPlan | undefined }) {
       <>
         <p className="card__title">{label}</p>
         <p className="muted">
-          {day.kind === 'match' ? 'Bon match !' : day.kind.startsWith('club') ? 'Pas de séance en plus aujourd’hui.' : 'Aucune séance prévue aujourd’hui.'}
+          {day.kind === 'match' ? 'Bon match !' : day.kind === 'epreuve' ? 'Bonne course !' : day.kind.startsWith('club') ? 'Pas de séance en plus aujourd’hui.' : 'Aucune séance prévue aujourd’hui.'}
         </p>
         {day.reasons.slice(0, 2).map((r) => (
           <p key={r.code} className="reason">
@@ -163,6 +168,86 @@ function ProgressionCard() {
   )
 }
 
+/** Compte à rebours de l'épreuve qui pilote la semaine ; rien quand aucune épreuve n'est en préparation. */
+function RaceCountdown({ today, days }: { today: string; days: DayPlan[] | undefined }) {
+  const objectives = useObjectives(today)
+  const pilot = objectives ? pilotRace(mondayOf(today), objectives) : null
+  if (!pilot) return null
+  const left = diffDays(today, pilot.race.date)
+  const name = pilot.race.name ?? raceKindLabel(pilot.race.kind)
+  const runs = (days ?? []).filter((d) => d.session?.kind === 'course' && d.session.slot !== 'epreuve').length
+  return (
+    <section className="card race-countdown" aria-labelledby="h-epreuve">
+      <h2 id="h-epreuve" className="eyebrow">
+        <span className="session-kind-icon">
+          <Icon name="run" size={18} />
+        </span>
+        {name}
+      </h2>
+      <p className="race-countdown__days">{left === 0 ? 'C’est aujourd’hui !' : `Dans ${left} jour${left > 1 ? 's' : ''}`}</p>
+      <p className="meta">
+        {[
+          `Phase ${RACE_PHASE_LABELS[pilot.phase].toLowerCase()}`,
+          `${runs} séance${runs > 1 ? 's' : ''} de course cette semaine`,
+          pilot.race.targetTimeSec !== null ? `objectif ${formatRaceTime(pilot.race.targetTimeSec)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+    </section>
+  )
+}
+
+/** Bandeau affiché une seule fois quand un résultat atteint un objectif chiffré. */
+function TargetReachedBanner() {
+  const reached = useUncelebratedTargets()
+  if (!reached || reached.length === 0) return null
+  return (
+    <section className="banner banner--info target-reached" role="status" aria-label="Objectif atteint">
+      <p>
+        <strong>Objectif atteint !</strong> {reached.map((t) => subjectLabel(t.subject)).join(', ')}. Bravo, c’est le fruit de tes séances.
+      </p>
+      <div className="form-actions">
+        <Link className="btn btn--small" to="/records">
+          Me fixer le suivant
+        </Link>
+        <button type="button" className="btn btn--ghost btn--small" onClick={() => void markCelebrated(reached.map((t) => t.id))}>
+          Merci !
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** Les objectifs chiffrés en cours les plus proches de l'échéance (trois au plus). */
+function TargetsCard() {
+  const views = useTargetViews()
+  const active = (views ?? []).filter((v) => v.target.achievedAt === null).slice(0, 3)
+  if (active.length === 0) return null
+  return (
+    <section className="card" aria-labelledby="h-tes-objectifs">
+      <h2 id="h-tes-objectifs" className="eyebrow">
+        Tes objectifs
+      </h2>
+      <ul className="target-summary">
+        {active.map((v) => (
+          <li key={v.target.id}>
+            <span>
+              {v.label} · {formatTargetValue(v.target.subject, v.target.targetValue, v.bodyweightKg)}
+            </span>
+            <div className="progress" role="progressbar" aria-label={`Progression : ${v.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v.progress.percent}>
+              <span className="progress__bar" style={{ width: `${v.progress.percent}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Link className="text-link" to="/records">
+        Mes objectifs
+      </Link>
+    </section>
+  )
+}
+
 export default function HomeScreen() {
   const today = todayLocal()
   const { loading, plan } = useWeekPlan(mondayOf(today))
@@ -184,6 +269,9 @@ export default function HomeScreen() {
       ) : null}
       {plan ? <WeekStrip days={plan.days} today={today} /> : null}
       <WeekendMatch weekStart={mondayOf(today)} />
+      <TargetReachedBanner />
+      <RaceCountdown today={today} days={plan?.days} />
+      <TargetsCard />
       <InjuryBanners />
       <BackupReminder />
       <section className="card card--hero" aria-labelledby="h-seance-jour">

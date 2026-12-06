@@ -36,6 +36,11 @@ function DayRow({ day, today, rated }: { day: DayPlan; today: string; rated: Rea
         <span className="day-row__title">
           {session ? (
             <Link to={`/seance/${session.id}`}>
+              {session.kind === 'course' ? (
+                <span className="session-kind-icon" aria-label={session.slot === 'epreuve' ? 'Épreuve' : 'Course à pied'} role="img">
+                  <Icon name="run" size={18} />
+                </span>
+              ) : null}
               {title}
               <Icon name="chevronRight" size={18} />
             </Link>

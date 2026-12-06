@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import Sparkline from '../../components/Sparkline'
+import TargetsSection from './TargetsSection'
 import { useProfile, useRecords, useRecordsAnalysis } from '../../data/hooks'
 import { atpReview, lateralAsymmetry } from '../../engine/atpReview'
 import type { PerformanceRecord } from '../../types/records'
@@ -318,6 +319,7 @@ export default function RecordsScreen() {
       </div>
       {profile.sex === 'femme' ? <p className="banner banner--info">Repères à venir pour les joueuses : seule ta progression personnelle est suivie.</p> : null}
       {adding ? <AddForm bodyweight={analysis.bodyweightKg} onDone={() => setAdding(false)} /> : null}
+      <TargetsSection />
       {analysis.series.length === 0 ? <p className="muted">Aucun record pour l’instant. Ajoute ton premier résultat.</p> : null}
       {records ? <AtpReview profile={profile} records={records} /> : null}
       {analysis.series.map((s) => (

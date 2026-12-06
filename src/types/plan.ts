@@ -1,11 +1,12 @@
 import type { ClubIntensity, Weekday } from './calendar'
+import type { RaceLite } from './objective'
 import type { LiftingExperience, PositionNumber, Sex, TrainingGoals } from './profile'
 import type { RecordTest } from './records'
 import type { BodyZone, WarmupStep } from './reference'
 import type { SyncFields } from './sync'
 
 /** Provenance d'une raison : qui a modifié ou justifié le plan. Les phases 5 à 7 ajoutent leurs raisons avec leur source. */
-export type ReasonSource = 'moteur' | 'ressenti' | 'charge' | 'records' | 'blessure'
+export type ReasonSource = 'moteur' | 'ressenti' | 'charge' | 'records' | 'blessure' | 'objectif'
 
 /** Raison affichable d'un choix ou d'une modification du plan (une phrase). */
 export interface PlanReason {
@@ -16,9 +17,10 @@ export interface PlanReason {
 }
 
 /** Type d'un jour de la semaine. */
-export type DayKind = 'match' | 'club-lourd' | 'club-normal' | 'seance' | 'recuperation' | 'activation' | 'repos'
+export type DayKind = 'match' | 'epreuve' | 'club-lourd' | 'club-normal' | 'seance' | 'recuperation' | 'activation' | 'repos'
 
-export type SessionKind = 'muscu' | 'conditionnement' | 'recuperation' | 'activation'
+/** `course` : séance de course ou d'Hyrox d'une épreuve parallèle, et l'épreuve elle-même. */
+export type SessionKind = 'muscu' | 'conditionnement' | 'recuperation' | 'activation' | 'course'
 
 /**
  * Gabarit de contenu d'une séance de musculation.
@@ -45,6 +47,12 @@ export type SessionSlot =
   | 'activation'
   /** Séance courte de sprints et d'intermittent après un match peu ou pas joué (§7.3 de la veille). */
   | 'compensation'
+  /** Épreuves parallèles : footing, sortie longue, séance de qualité, enchaînement Hyrox, et l'épreuve elle-même. */
+  | 'course-facile'
+  | 'course-longue'
+  | 'course-qualite'
+  | 'hyrox'
+  | 'epreuve'
 
 export type BlockKind =
   | 'vitesse'
@@ -230,6 +238,10 @@ export interface PlanProfile {
   goals?: TrainingGoals
   /** Répétitions du test de force de la S1, par mouvement : le re-test de la S9 refait le même nombre. */
   testReps?: Partial<Record<AtpLift, number>>
+  /** Épreuves parallèles proches de la semaine (préparation, semaine de l'épreuve, récupération) ; absent = aucune. */
+  objectives?: RaceLite[]
+  /** Exercices qui ont un objectif chiffré en cours, favorisés dans les choix des blocs ; absent = aucun. */
+  preferredExerciseIds?: string[]
 }
 
 /** Les trois mouvements de force de la méthode ATP (records correspondants). */

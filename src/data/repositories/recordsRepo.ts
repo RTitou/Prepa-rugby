@@ -1,5 +1,6 @@
 import { db } from '../db'
-import { newSyncFields, nowIso } from '../ids'
+import { newSyncFields, nowIso, todayLocal } from '../ids'
+import { markReachedTargets } from '../targetCheck'
 import { getRecordTest, type PerformanceRecord, type PerformanceRecordInput, type RecordTest } from '../../types/records'
 import { activeRows, softDelete } from './base'
 
@@ -27,6 +28,8 @@ export async function addRecord(input: PerformanceRecordInput): Promise<Performa
   assertRecord(input)
   const created: PerformanceRecord = { ...newSyncFields(), ...input }
   await db.records.add(created)
+  // Un nouveau record peut atteindre un objectif chiffré (temps, distance, ou charge d'un mouvement de force).
+  await markReachedTargets(input.date > todayLocal() ? input.date : todayLocal())
   return created
 }
 

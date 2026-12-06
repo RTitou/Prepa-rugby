@@ -59,6 +59,10 @@ function fallbackPool(): Exercise[] {
 function substitutePrescription(original: PrescribedSet, id: string, experience: LiftingExperience): PrescribedSet {
   const timed = TIMED_EXERCISES[id]
   if (timed) return { sets: original.sets, reps: timed[experience], unit: 's', targetRpe: original.targetRpe }
+  // Course d'une épreuve parallèle remplacée par un cardio sans impact : même durée, même effort (40 min de course → 40 min de vélo).
+  if (getExercise(id)?.category === 'course' && original.unit !== 'reps') {
+    return { sets: original.sets, reps: original.reps, unit: original.unit, targetRpe: original.targetRpe }
+  }
   if (original.unit !== 'reps') return { sets: original.sets, reps: 10, unit: 'reps', targetRpe: original.targetRpe }
   const out: PrescribedSet = { sets: original.sets, reps: original.reps, unit: 'reps', targetRpe: original.targetRpe }
   if (original.repsMax !== undefined) out.repsMax = original.repsMax

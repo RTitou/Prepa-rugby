@@ -5,8 +5,16 @@ import type { LiftingExperience } from '../types/profile'
  * Chaque valeur renvoie à une règle candidate de la veille (etat-de-l-art-prepa-rugby.md).
  */
 
-/** Change quand les règles évoluent : fait régénérer les semaines (entrée du hash). */
-export const ENGINE_VERSION = 3
+/** Change quand les règles évoluent : fait régénérer les semaines (entrée du hash). 4 : épreuves parallèles. */
+export const ENGINE_VERSION = 4
+
+// --- Épreuves parallèles ----------------------------------------------------------------------------
+// Les règles (horizons, phases, affûtage, volumes) sont des données sourcées : reference/objectives/phases.ts et
+// runSessions.ts (veille objectifs parallèles). Ici, seulement la fenêtre des épreuves lues pour une semaine.
+
+/** Épreuves lues pour une semaine : récupération d'une épreuve passée (au plus 10 jours) et horizon le plus long (16 semaines). */
+export const OBJECTIVES_LOOKBACK_DAYS = 14
+export const OBJECTIVES_LOOKAHEAD_DAYS = 7 * 17
 
 // --- Méthode ATP (intersaison et structure de séance) ---------------------------------------------
 

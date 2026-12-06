@@ -1,7 +1,7 @@
 import { db } from '../db'
 import { newSyncFields, nowIso, todayLocal } from '../ids'
 import { mergeContexts, type PlanContext } from '../../engine/context'
-import { ENGINE_VERSION } from '../../engine/config'
+import { ENGINE_VERSION, OBJECTIVES_LOOKAHEAD_DAYS, OBJECTIVES_LOOKBACK_DAYS } from '../../engine/config'
 import { addDays, mondayOf } from '../../engine/dates'
 import { inputHash } from '../../engine/hash'
 import { cycleAnchor, cycleWeekIndex } from '../../engine/progression/deload'
@@ -12,6 +12,9 @@ import { listRecords } from './recordsRepo'
 import { activeRows } from './base'
 import { listClubDays, listMatches } from './calendarRepo'
 import { getProfile } from './profileRepo'
+import { listObjectives } from './objectiveRepo'
+import { listActiveTargets } from './targetRepo'
+import type { RaceLite } from '../../types/objective'
 
 /** Fournisseur de contexte d'une phase (ressenti, records, blessures) : renvoie ce qui pèse sur la semaine. */
 export type PlanContextProvider = (weekStart: string) => Promise<PlanContext>
@@ -73,13 +76,21 @@ async function firstWeekTestReps(startMonday: string): Promise<NonNullable<PlanP
 async function gather(weekStart: string, today: string): Promise<Gathered | null> {
   const profile = await getProfile()
   if (!profile) return null
-  const [clubDays, matches, plans, context, existing] = await Promise.all([
+  const [clubDays, matches, plans, context, existing, objectives, targets] = await Promise.all([
     listClubDays(),
     listMatches(),
     listWeekPlans(),
     loadContext(weekStart),
     getWeekPlan(weekStart),
+    listObjectives(addDays(weekStart, -OBJECTIVES_LOOKBACK_DAYS)),
+    listActiveTargets(),
   ])
+  // Exercices qui ont un objectif chiffré en cours : favorisés dans les séances (triés : ordre stable pour l'empreinte).
+  const preferred = [...new Set(targets.flatMap((t) => (t.subject.kind === 'exercise' ? [t.subject.exerciseId] : [])))].sort()
+  // Épreuves parallèles proches de la semaine (préparation, semaine de l'épreuve, récupération) : elles entrent dans l'empreinte.
+  const races: RaceLite[] = objectives
+    .filter((o) => o.date <= addDays(weekStart, OBJECTIVES_LOOKAHEAD_DAYS))
+    .map((o) => ({ kind: o.kind, date: o.date, name: o.name, targetTimeSec: o.targetTimeSec, distanceKm: o.distanceKm, createdOn: o.createdOn }))
   const logs = (await activeRows(db.sessionLogs)).filter((l) => l.weekStart === weekStart)
 
   const trackingStart = plans.length > 0 ? (plans[0]!.weekStart < weekStart ? plans[0]!.weekStart : weekStart) : weekStart
@@ -107,6 +118,8 @@ async function gather(weekStart: string, today: string): Promise<Gathered | null
       liftingExperience: profile.liftingExperience,
       programWeek: week,
       ...(profile.goals ? { goals: profile.goals } : {}),
+      ...(races.length > 0 ? { objectives: races } : {}),
+      ...(preferred.length > 0 ? { preferredExerciseIds: preferred } : {}),
       ...(week === 9 && phase?.kind === 'intersaison' ? { testReps: await firstWeekTestReps(phase.startMonday) } : {}),
     },
     clubDays: clubLite,

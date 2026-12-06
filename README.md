@@ -2,6 +2,8 @@
 
 Appli de préparation physique pour rugbymen et rugbywomen adultes. 100 % navigateur, installable (PWA), hors connexion, données gardées sur l'appareil. Contexte produit et technique : `aidd_docs/`.
 
+Le joueur peut aussi préparer une épreuve parallèle (10 km, semi-marathon, marathon, trail, Hyrox) : ses semaines intègrent alors des séances de course ou d'Hyrox périodisées vers l'épreuve, toujours après le club et les matchs. Il peut enfin se fixer des objectifs chiffrés (charge, temps ou distance) sur ses exercices clés et ses tests.
+
 ## Prérequis
 
 Node.js 22 (testé avec 22.19) et npm.

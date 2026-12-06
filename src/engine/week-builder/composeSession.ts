@@ -119,9 +119,15 @@ class Builder {
   readonly level: StartingLevel
   readonly factor: number
 
+  /** Exercices qui ont un objectif chiffré en cours : favorisés quand ils font partie des choix d'un bloc. */
+  readonly preferred: ReadonlySet<string>
+  /** Exercices retenus parce qu'ils ont un objectif (raison affichée). */
+  readonly preferredPicked: string[] = []
+
   constructor(
     private readonly input: ComposeInput,
   ) {
+    this.preferred = new Set(input.profile.preferredExerciseIds ?? [])
     this.excluded = excludedExerciseSet(input.context)
     this.level = startingLevel(input.profile.liftingExperience)
     this.factor = volumeFactor(input.deload, input.context)
@@ -132,10 +138,18 @@ class Builder {
     return capRpe(this.level, Math.min(raw, this.input.context?.maxTargetRpe ?? Infinity))
   }
 
-  /** Premier candidat utilisable ; les listes rotatives avancent avec la semaine. */
+  /**
+   * Premier candidat utilisable ; les listes rotatives avancent avec la semaine. Un exercice qui a un objectif chiffré passe
+   * devant les autres choix du bloc (jamais devant une exclusion : blessure, douleur, déjà présent).
+   */
   pick(pool: readonly string[], rotate: boolean, offset: number): string | null {
     const available = pool.filter((id) => getExercise(id) !== undefined && !this.used.has(id) && !this.excluded.has(id))
     if (available.length === 0) return null
+    const favourite = available.find((id) => this.preferred.has(id))
+    if (favourite) {
+      this.preferredPicked.push(favourite)
+      return favourite
+    }
     return available[rotate ? (this.input.rotation + offset) % available.length : 0]!
   }
 
@@ -301,6 +315,10 @@ function composeMuscu(input: ComposeInput): Session {
   if (input.includeSpeed) reasons.push(reason('rappel-vitesse', 'Rappel de vitesse maximale : ton club n’en fait pas.'))
   if (orientation) reasons.push({ code: `orientation-${orientation.focus}`, text: orientation.reason, source: 'records' })
   reasons.push(...goalReasons)
+  if (b.preferredPicked.length > 0) {
+    const names = b.preferredPicked.map((id) => getExercise(id)?.name ?? id).join(', ')
+    reasons.push({ code: 'exercice-objectif', text: `Exercice choisi pour ton objectif : ${names}.`, source: 'objectif' })
+  }
   reasons.push(...contextReasons(input))
 
   const rpes = atp.exercises.filter((e) => !e.optional).map((e) => e.prescription.targetRpe).filter((r): r is number => r !== null)
@@ -738,6 +756,13 @@ export function composeSession(input: ComposeInput): Session {
         context: input.context,
         ...(input.reasons ? { reasons: input.reasons } : {}),
       })
+    case 'course-facile':
+    case 'course-longue':
+    case 'course-qualite':
+    case 'hyrox':
+    case 'epreuve':
+      // Séances d'une épreuve parallèle : elles dépendent de l'épreuve pilote, voir engine/objectives/composeRun.ts.
+      throw new Error(`Séance de course (${input.slot}) : à composer avec composeRun ou composeRace.`)
     default:
       return composeMuscu(input)
   }
