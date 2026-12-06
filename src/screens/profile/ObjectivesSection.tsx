@@ -13,6 +13,7 @@ import type { Match } from '../../types/calendar'
 import { HYROX_DIVISIONS, RACE_KINDS, raceKindLabel, type HyroxDivision, type RaceKind, type RaceObjective } from '../../types/objective'
 import type { TrainingPhase } from '../../types/profile'
 import RadioGroup from '../shared/RadioGroup'
+import SettingsGroup from './SettingsGroup'
 
 /** Temps visé saisi : « 1:45 » (h:mm) pour un semi, « 48:30 » (min:s) pour un 10 km, ou « 1:45:00 ». Renvoie des secondes. */
 export function parseRaceTime(raw: string, kind: RaceKind): number | null {
@@ -25,6 +26,33 @@ export function parseRaceTime(raw: string, kind: RaceKind): number | null {
   // Deux nombres : heures et minutes pour les épreuves longues, minutes et secondes pour un 10 km.
   if (n.length === 2) return kind === '10km' ? n[0]! * 60 + n[1]! : n[0]! * 3600 + n[1]! * 60
   return n[0]! * 60
+}
+
+/**
+ * Saisie du temps visé avec le clavier numérique du téléphone, qui n'a pas de « : » : les deux-points sont ajoutés tout seuls.
+ * 10 km : « 4830 » → « 48:30 », « 10230 » → « 1:02:30 ». Autres épreuves : « 145 » → « 1:45 », « 14500 » → « 1:45:00 »,
+ * « 123000 » → « 12:30:00 ».
+ */
+export function formatRaceTimeInput(raw: string, kind: RaceKind | ''): string {
+  const d = raw.replace(/\D/g, '').slice(0, kind === '10km' ? 5 : 6)
+  if (kind === '10km') {
+    if (d.length <= 2) return d
+    if (d.length <= 4) return `${d.slice(0, 2)}:${d.slice(2)}`
+    return `${d[0]}:${d.slice(1, 3)}:${d.slice(3)}`
+  }
+  if (d.length <= 1) return d
+  if (d.length <= 3) return `${d[0]}:${d.slice(1)}`
+  if (d.length <= 5) return `${d[0]}:${d.slice(1, 3)}:${d.slice(3)}`
+  return `${d.slice(0, 2)}:${d.slice(2, 4)}:${d.slice(4)}`
+}
+
+/** Résumé de la section repliée : la prochaine épreuve et son compte à rebours. */
+function objectivesSummary(list: RaceObjective[], today: string): string {
+  const next = list.filter((o) => o.date >= today).sort((a, b) => a.date.localeCompare(b.date))
+  if (next.length === 0) return 'Aucune épreuve prévue'
+  const o = next[0]!
+  const days = diffDays(today, o.date)
+  return `${o.name ?? raceKindLabel(o.kind)} · ${days === 0 ? 'aujourd’hui' : `J-${days}`}${next.length > 1 ? ` · +${next.length - 1}` : ''}`
 }
 
 function secondsToInput(sec: number | null): string {
@@ -161,7 +189,7 @@ function ObjectiveForm({
         name="objective-kind"
         options={RACE_KINDS.map((k) => ({ value: k.value, label: k.label }))}
         value={draft.kind}
-        onChange={(k) => set({ kind: k })}
+        onChange={(k) => set({ kind: k, time: formatRaceTimeInput(draft.time, k) })}
       />
       <div className="field">
         <label htmlFor="objective-date">Date</label>
@@ -177,11 +205,15 @@ function ObjectiveForm({
           id="objective-time"
           type="text"
           inputMode="numeric"
+          autoComplete="off"
           placeholder={kind === '10km' ? '48:30' : '1:45'}
           value={draft.time}
-          onChange={(e) => set({ time: e.target.value })}
+          onChange={(e) => set({ time: formatRaceTimeInput(e.target.value, kind) })}
         />
-        <small className="muted">{kind === '10km' ? 'Minutes:secondes.' : 'Heures:minutes.'} Sans temps visé, tes séances se font à l’effort ressenti.</small>
+        <small className="muted">
+          {kind === '10km' ? 'Tape les chiffres, les « : » s’ajoutent seuls : 4830 donne 48:30.' : 'Tape les chiffres, les « : » s’ajoutent seuls : 145 donne 1 h 45.'} Sans temps
+          visé, tes séances se font à l’effort ressenti.
+        </small>
       </div>
       {kind === 'trail' ? (
         <div className="field-row">
@@ -240,10 +272,8 @@ export default function ObjectivesSection({ phase }: { phase: TrainingPhase | un
   const list = objectives ?? []
 
   return (
-    <section aria-labelledby="h-epreuves" className="settings__section">
-      <h2 id="h-epreuves">Épreuves parallèles</h2>
+    <SettingsGroup id="h-epreuves" title="Épreuves parallèles" summary={objectivesSummary(list, today)}>
       <p className="muted">10 km, semi, marathon, trail ou Hyrox : tes semaines se préparent vers la date, autour du rugby.</p>
-      {list.length === 0 ? <p className="muted">Aucune épreuve prévue.</p> : null}
       <ul className="objective-list">
         {list.map((o) => {
           const days = diffDays(today, o.date)
@@ -311,6 +341,6 @@ export default function ObjectivesSection({ phase }: { phase: TrainingPhase | un
           + Ajouter une épreuve
         </button>
       )}
-    </section>
+    </SettingsGroup>
   )
 }

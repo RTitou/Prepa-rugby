@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useClubDays, useLatestRecords, useMatches, useProfile } from '../../data/hooks'
+import { useClubDays, useInjuries, useLatestRecords, useMatches, useProfile } from '../../data/hooks'
 import { todayLocal } from '../../data/ids'
 import { removeMatch, setClubDays } from '../../data/repositories/calendarRepo'
 import WeekendMatch from '../shared/WeekendMatch'
@@ -14,11 +14,12 @@ import type { Match } from '../../types/calendar'
 import { RECORD_TESTS, type PerformanceRecord, type RecordTest } from '../../types/records'
 import BackupSection from './BackupSection'
 import ObjectivesSection from './ObjectivesSection'
+import SettingsGroup from './SettingsGroup'
 import ClubDaysEditor, { clubDraftsFromDays, clubDraftsToInputs, type ClubDayDraft } from '../shared/ClubDaysEditor'
 import { BodyFields, IdentityFields, LevelFields, PositionFields } from '../shared/ProfileFields'
 import { draftFromProfile, draftToProfileInput, validateDraft, type ProfileDraft } from '../shared/profileDraft'
-import type { Profile } from '../../types/profile'
-import type { ClubDay } from '../../types/calendar'
+import { PLAY_LEVELS, POSITIONS, TRAINING_GOALS, type Profile } from '../../types/profile'
+import { WEEKDAYS, type ClubDay } from '../../types/calendar'
 
 export default function ProfileScreen() {
   const profile = useProfile()
@@ -43,13 +44,7 @@ export default function ProfileScreen() {
           <MatchesSection matches={matches} />
           <RecordsSummary latest={latest} />
           <BackupSection />
-          <section aria-labelledby="h-blessures" className="settings__section">
-            <h2 id="h-blessures">Blessures</h2>
-            <p className="muted">Déclare une blessure pour adapter tes séances, ou déclare-la guérie.</p>
-            <Link className="btn btn--ghost" to="/blessures">
-              Mes blessures
-            </Link>
-          </section>
+          <InjuriesGroup />
         </>
       )}
     </section>
@@ -71,8 +66,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   }
 
   return (
-    <section aria-labelledby="h-profil" className="settings__section">
-      <h2 id="h-profil">Profil</h2>
+    <SettingsGroup id="h-profil" title="Profil" summary={profileSummary(profile)}>
       <IdentityFields draft={draft} onChange={setDraft} />
       <PositionFields draft={draft} onChange={setDraft} />
       <BodyFields draft={draft} onChange={setDraft} />
@@ -81,7 +75,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       <button type="button" className="btn" onClick={() => void save()}>
         Enregistrer le profil
       </button>
-    </section>
+    </SettingsGroup>
   )
 }
 
@@ -103,14 +97,13 @@ function GoalsSection({ profile }: { profile: Profile }) {
   }
 
   return (
-    <section aria-labelledby="h-objectifs" className="settings__section">
-      <h2 id="h-objectifs">Ce que tu veux améliorer</h2>
+    <SettingsGroup id="h-objectifs" title="Ce que tu veux améliorer" summary={goalsSummary(profile)}>
       <GoalsFields value={draft} onChange={setDraft} />
       <Feedback message={message} />
       <button type="button" className="btn" onClick={() => void save()}>
         Enregistrer les objectifs
       </button>
-    </section>
+    </SettingsGroup>
   )
 }
 
@@ -138,8 +131,7 @@ function PhaseSection({ profile }: { profile: Profile }) {
   }
 
   return (
-    <section aria-labelledby="h-phase" className="settings__section">
-      <h2 id="h-phase">Phase de saison</h2>
+    <SettingsGroup id="h-phase" title="Phase de saison" summary={current?.kind === 'intersaison' ? `Intersaison${week !== null ? ` · semaine ${week} sur 9` : ''}` : 'En saison'}>
       <div className="radio-row" role="radiogroup" aria-label="Phase de saison">
         <label className="toggle">
           <input type="radio" name="phase" checked={kind === 'saison'} onChange={() => setKind('saison')} />
@@ -168,7 +160,7 @@ function PhaseSection({ profile }: { profile: Profile }) {
       <button type="button" className="btn" onClick={() => void save()}>
         Enregistrer la phase
       </button>
-    </section>
+    </SettingsGroup>
   )
 }
 
@@ -187,22 +179,24 @@ function ClubForm({ days }: { days: ClubDay[] }) {
   }
 
   return (
-    <section aria-labelledby="h-club" className="settings__section">
-      <h2 id="h-club">Entraînements du club</h2>
+    <SettingsGroup id="h-club" title="Entraînements du club" summary={clubSummary(days)}>
       <ClubDaysEditor value={drafts} onChange={setDrafts} />
       <Feedback message={message} />
       <button type="button" className="btn" onClick={() => void save()}>
         Enregistrer les entraînements
       </button>
-    </section>
+    </SettingsGroup>
   )
 }
 
 function MatchesSection({ matches }: { matches: Match[] }) {
   const monday = mondayOf(todayLocal())
   return (
-    <section aria-labelledby="h-matchs" className="settings__section">
-      <h2 id="h-matchs">Matchs à venir</h2>
+    <SettingsGroup
+      id="h-matchs"
+      title="Matchs à venir"
+      summary={matches.length === 0 ? 'Aucun match prévu' : `${matches.length} match${matches.length > 1 ? 's' : ''} · prochain ${dateLong(matches[0]!.date).toLowerCase()}`}
+    >
       <h3>Cette semaine</h3>
       <WeekendMatch weekStart={monday} />
       <h3>La semaine prochaine</h3>
@@ -218,14 +212,13 @@ function MatchesSection({ matches }: { matches: Match[] }) {
           </li>
         ))}
       </ul>
-    </section>
+    </SettingsGroup>
   )
 }
 
 function RecordsSummary({ latest }: { latest: Partial<Record<RecordTest, PerformanceRecord>> }) {
   return (
-    <section aria-labelledby="h-records" className="settings__section">
-      <h2 id="h-records">Records connus</h2>
+    <SettingsGroup id="h-records" title="Records connus" summary={`${RECORD_TESTS.filter((d) => latest[d.test]).length} sur ${RECORD_TESTS.length} renseignés`}>
       <ul className="record-list">
         {RECORD_TESTS.map((def) => {
           const r = latest[def.test]
@@ -237,8 +230,42 @@ function RecordsSummary({ latest }: { latest: Partial<Record<RecordTest, Perform
           )
         })}
       </ul>
-    </section>
+    </SettingsGroup>
   )
+}
+
+function InjuriesGroup() {
+  const active = (useInjuries() ?? []).filter((i) => i.status === 'active' && i.deletedAt === null).length
+  return (
+    <SettingsGroup id="h-blessures" title="Blessures" summary={active === 0 ? 'Aucune blessure en cours' : `${active} en cours`}>
+      <p className="muted">Déclare une blessure pour adapter tes séances, ou déclare-la guérie.</p>
+      <Link className="btn btn--ghost" to="/blessures">
+        Mes blessures
+      </Link>
+    </SettingsGroup>
+  )
+}
+
+/* Résumés d'une ligne affichés sur chaque section repliée. */
+
+function profileSummary(p: Profile): string {
+  const position = POSITIONS.find((x) => x.number === p.position)
+  const level = PLAY_LEVELS.find((x) => x.value === p.level)
+  return [position ? `${position.label} (${p.position})` : null, `${String(p.weightKg).replace('.', ',')} kg`, level?.label].filter(Boolean).join(' · ')
+}
+
+function goalsSummary(p: Profile): string {
+  if (!p.goals) return 'Pas encore choisi'
+  const label = (g: string) => TRAINING_GOALS.find((x) => x.value === g)?.label ?? g
+  return [label(p.goals.primary), p.goals.secondary ? label(p.goals.secondary) : null].filter(Boolean).join(' · ')
+}
+
+function clubSummary(days: ClubDay[]): string {
+  if (days.length === 0) return 'Aucun entraînement'
+  return [...days]
+    .sort((a, b) => a.weekday - b.weekday)
+    .map((d) => `${WEEKDAYS.find((w) => w.value === d.weekday)!.label.slice(0, 3).toLowerCase()}.${d.intensity === 'lourd' ? ' (lourd)' : ''}`)
+    .join(' · ')
 }
 
 function Feedback({ message }: { message: { kind: 'ok' | 'error'; text: string } | null }) {

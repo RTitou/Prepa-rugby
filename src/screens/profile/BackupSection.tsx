@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { LAST_BACKUP_KEY } from '../../data/backup/backupReminder'
 import { exportBackup } from '../../data/backup/exportData'
 import { getMeta } from '../../data/repositories/metaRepo'
+import SettingsGroup from './SettingsGroup'
 import BackupImport from '../shared/BackupImport'
 
 function formatDate(iso: string): string {
@@ -29,8 +30,7 @@ export default function BackupSection() {
   }
 
   return (
-    <section aria-labelledby="h-sauvegarde" className="settings__section">
-      <h2 id="h-sauvegarde">Sauvegarde</h2>
+    <SettingsGroup id="h-sauvegarde" title="Sauvegarde" summary={last ? `Dernière le ${formatDate(last)}` : last === null ? 'Jamais faite' : undefined}>
       <p>{last === undefined ? 'Chargement…' : last ? `Dernière sauvegarde : ${formatDate(last)}.` : 'Aucune sauvegarde pour le moment.'}</p>
       <p className="muted">
         Tes données sont enregistrées uniquement sur cet appareil. Safari peut les effacer si l’appli n’est pas installée sur
@@ -47,6 +47,6 @@ export default function BackupSection() {
         </button>
         <BackupImport />
       </div>
-    </section>
+    </SettingsGroup>
   )
 }
