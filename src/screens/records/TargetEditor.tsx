@@ -4,7 +4,7 @@ import { addManualResult, addTarget, updateTarget } from '../../data/repositorie
 import { formatTargetValue, proposeTarget, type Proposal } from '../../data/targetViews'
 import { addDays, diffDays } from '../../engine/dates'
 import { DEFAULT_TARGET_WEEKS, MAX_TARGET_WEEKS, MIN_TARGET_WEEKS, eligibleExercise } from '../../reference/targets/eligible'
-import { parseDecimal, parseDuration } from '../../lib/numbers'
+import { formatMinSecInput, parseDecimal, parseDuration } from '../../lib/numbers'
 import { getRecordTest } from '../../types/records'
 import type { PerformanceTarget, TargetSubject } from '../../types/target'
 
@@ -15,7 +15,8 @@ function unitOf(subject: TargetSubject): 'kg' | 's' | 'cm' {
 function valueLabel(subject: TargetSubject): string {
   if (subject.kind === 'exercise') return eligibleExercise(subject.exerciseId)?.bodyweightLoad ? 'Lest visé (kg, 1 répétition)' : 'Charge visée (kg, 1 répétition)'
   const unit = unitOf(subject)
-  return unit === 's' ? 'Temps visé (s ou m:ss)' : 'Distance visée (cm)'
+  if (unit === 'cm') return 'Distance visée (cm)'
+  return subject.test === 'bronco' ? 'Temps visé (min:s)' : 'Temps visé (s)'
 }
 
 /** Valeur saisie → valeur stockée (1RM total pour traction et dips, secondes, cm). null si illisible. */
@@ -105,7 +106,14 @@ export function TargetForm({
   const today = todayLocal()
   const bodyweightLoad = subject.kind === 'exercise' && eligibleExercise(subject.exerciseId)?.bodyweightLoad === true
   const initialValue = existing ? (bodyweightLoad ? existing.targetValue - bodyweightKg : existing.targetValue) : null
-  const [value, setValue] = useState(initialValue === null ? '' : String(Math.round(initialValue * 100) / 100).replace('.', ','))
+  const isBronco = subject.kind === 'test' && subject.test === 'bronco'
+  const [value, setValue] = useState(
+    initialValue === null
+      ? ''
+      : isBronco
+        ? `${Math.floor(initialValue / 60)}:${String(Math.round(initialValue % 60)).padStart(2, '0')}`
+        : String(Math.round(initialValue * 100) / 100).replace('.', ','),
+  )
   const [due, setDue] = useState(existing?.dueDate ?? addDays(today, DEFAULT_TARGET_WEEKS * 7))
   const [error, setError] = useState<string | null>(null)
 
@@ -133,7 +141,11 @@ export function TargetForm({
       <div className="field-row">
         <div className="field">
           <label htmlFor={`target-value-${id}`}>{valueLabel(subject)}</label>
-          <input id={`target-value-${id}`} type="text" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+          {isBronco ? (
+            <input id={`target-value-${id}`} type="text" inputMode="numeric" autoComplete="off" placeholder="4:50" value={value} onChange={(e) => setValue(formatMinSecInput(e.target.value))} />
+          ) : (
+            <input id={`target-value-${id}`} type="text" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
+          )}
         </div>
         <div className="field">
           <label htmlFor={`target-due-${id}`}>Échéance</label>

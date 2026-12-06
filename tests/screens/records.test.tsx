@@ -7,6 +7,7 @@ import { registerRecordsOrientation } from '../../src/data/orientation'
 import { ensureWeekPlan } from '../../src/data/repositories/planRepo'
 import { getProfile, saveProfile } from '../../src/data/repositories/profileRepo'
 import { addRecord } from '../../src/data/repositories/recordsRepo'
+import { formatMinSecInput, parseDuration } from '../../src/lib/numbers'
 import type { ProfileInput } from '../../src/types/profile'
 import { resetDb, SAMPLE_PROFILE } from '../helpers'
 
@@ -92,7 +93,8 @@ describe('écran Records', () => {
     renderAt('/records')
     await user.click(await screen.findByRole('button', { name: '+ Ajouter' }))
     await user.selectOptions(screen.getByLabelText('Test'), 'bronco')
-    await user.type(screen.getByLabelText('Temps (s ou m:ss)'), '4:52')
+    await user.type(screen.getByLabelText('Temps (min:s)'), '452')
+    expect(screen.getByLabelText('Temps (min:s)')).toHaveValue('4:52')
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     const card = await screen.findByRole('region', { name: 'Bronco' })
     expect(card).toHaveTextContent('4:52')
@@ -158,5 +160,12 @@ describe('orientation des séances à venir', () => {
     } finally {
       unregister()
     }
+  })
+})
+
+describe('saisie du Bronco au clavier numérique', () => {
+  it('ajoute les deux-points après le premier chiffre, trois chiffres au plus', () => {
+    expect(['4', '45', '452', '4521', '4:52', 'x4y5'].map(formatMinSecInput)).toEqual(['4', '4:5', '4:52', '4:52', '4:52', '4:5'])
+    expect(parseDuration(formatMinSecInput('452'))).toBe(292)
   })
 })
