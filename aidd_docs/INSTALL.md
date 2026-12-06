@@ -21,6 +21,7 @@ La première version vise une dizaine de coéquipiers. Elle s'installe depuis un
 | Serveur | Aucun en première version | Données locales. La synchronisation entre appareils est reportée à une version ultérieure |
 | Base de données | IndexedDB dans le navigateur, via Dexie.js, avec sauvegarde par fichier | Stockage local fiable et hors connexion. Identifiants uniques et date de modification sur chaque donnée, pour préparer la synchronisation future |
 | Connexion | Aucune en première version (profil local). Supabase Auth envisagé avec la synchronisation | Sans compte, pas de mot de passe à gérer. La piste Supabase a été vérifiée et jugée viable sous conditions |
+| Schéma 2 de la base | Deux tables ajoutées : `objectives` (une ligne par épreuve parallèle) et `targets` (une ligne par objectif chiffré). Dexie passe à `version(2)`, les tables de la version 1 sont reprises telles quelles ; la sauvegarde porte `schemaVersion: 2` et un fichier au schéma 1 est migré à l'import | Plusieurs épreuves et objectifs par joueur, historique conservé, et une ligne par élément se synchronise mieux (dernier écrit gagnant par ligne) avec Supabase plus tard |
 | Hébergement | GitHub Pages (dépôt public sur le compte Git de l'école), publié automatiquement par GitHub Actions | Gratuit et sans carte bancaire. Il suffit de partager un lien. Le code est public, mais aucune donnée de joueur n'est dans le dépôt |
 
 ## Stack summary
@@ -30,7 +31,7 @@ La première version vise une dizaine de coéquipiers. Elle s'installe depuis un
   - **les versions sont à figer à l'installation**, en vérifiant que vite-plugin-pwa accepte la version de Vite choisie (incompatibilité signalée avec Vite 8 en mars 2026, ticket vite-pwa #923).
 - **Serveur :** aucun.
 - **Base de données :**
-  - Dexie.js 4 sur IndexedDB ;
+  - Dexie.js 4 sur IndexedDB, **schéma 2** (`SCHEMA_VERSION` dans `src/data/db.ts`) : `profile`, `clubDays`, `matches`, `records`, `wellness`, `sessionLogs`, `plans`, `injuries`, `meta`, puis `objectives` et `targets` ajoutées au schéma 2 ;
   - stockage persistant demandé au navigateur (`navigator.storage.persist()`) ;
   - export et import de la sauvegarde en fichier JSON.
 - **Connexion :** aucune (profil local).
@@ -46,10 +47,10 @@ flowchart TD
   sw[Service worker PWA]
 
   subgraph app [Appli dans le navigateur]
-    ui[Écrans : accueil, semaine, ressenti, records, blessures, profil]
+    ui[Écrans : accueil, semaine, ressenti, records et objectifs, blessures, profil et épreuves]
     store[Accès aux données]
     engine[Moteur de programme]
-    refs[Référentiels : repères, exercices, substitutions]
+    refs[Référentiels : repères, exercices, substitutions, épreuves, objectifs]
     backup[Sauvegarde : export et import]
   end
 
@@ -101,15 +102,21 @@ appli-prepa-rugby/
 │   │   ├── load/               # charge, seuils d'alerte, allègement
 │   │   ├── weaknesses/         # comparaison au niveau du dessus
 │   │   ├── injuries/           # exclusion et substitution d'exercices
-│   │   └── progression/        # niveau, 1RM estimé, semaines allégées
+│   │   ├── progression/        # niveau, 1RM estimé, semaines allégées
+│   │   ├── objectives/         # épreuves parallèles : phase de préparation, allures, séances de course et d'Hyrox
+│   │   └── targets/            # objectifs chiffrés : meilleur niveau actuel, proposition, progression
 │   ├── data/                   # accès aux données
-│   │   ├── db.ts               # base locale Dexie (identifiants uniques + date de modification)
-│   │   ├── repositories/       # lecture et écriture par type de donnée
+│   │   ├── db.ts               # base locale Dexie, schéma 2 (identifiants uniques + date de modification)
+│   │   ├── repositories/       # lecture et écriture par type de donnée (dont objectiveRepo, targetRepo)
+│   │   ├── targetCheck.ts      # marque atteints les objectifs chiffrés après un record, une séance ou un résultat
+│   │   ├── targetViews.ts      # objectifs chiffrés tels que les écrans les montrent
 │   │   └── backup/             # export et import de la sauvegarde
 │   ├── reference/              # données de référence sourcées dans la veille
 │   │   ├── norms/              # repères par ligne, sexe et niveau
 │   │   ├── exercises/          # bibliothèque d'exercices et zones sollicitées
-│   │   └── substitutions/      # table blessure → exercices exclus et substituts
+│   │   ├── substitutions/      # table blessure → exercices exclus et substituts
+│   │   ├── objectives/         # périodisation et séances types des épreuves parallèles
+│   │   └── targets/            # exercices et tests éligibles aux objectifs chiffrés, taux de progression
 │   └── types/                  # types partagés
 ├── tests/                      # tests du moteur et des données
 ├── index.html

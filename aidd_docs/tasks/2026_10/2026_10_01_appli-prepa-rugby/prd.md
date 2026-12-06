@@ -3,6 +3,8 @@
 Une appli qui construit et ajuste chaque semaine un programme de musculation, de course et de récupération pour un rugbyman adulte. Elle tient compte de ses entraînements au club, de ses matchs, de son poste, de sa fatigue et de ses blessures.
 
 > Sources : [brainstorm.md](brainstorm.md) (résumé de l'idée validé) et [etat-de-l-art-prepa-rugby.md](etat-de-l-art-prepa-rugby.md) (veille scientifique). Périmètre : première version.
+>
+> Ajout du 2026-12-03 : épreuves parallèles et objectifs chiffrés ([plan](../../2026_12/2026_12_03_objectifs-paralleles/plan.md), [veille](../../2026_12/2026_12_03_objectifs-paralleles/veille-objectifs-paralleles.md)).
 
 ## Contexte
 
@@ -39,6 +41,8 @@ Résultat : des progrès lents, des blessures évitables et un abandon rapide de
 - **O6 : sécurité.** Toute blessure déclarée retire immédiatement les exercices qui sollicitent la zone et affiche un renvoi vers un médecin ou un kiné. Une commotion suspend le plan.
 - **O7 : envie de revenir** *(hypothèse de mesure)* : au moins 60 % des joueurs testeurs remplissent leur ressenti au moins 4 jours sur 7 pendant 4 semaines.
 - **O8 : charge du club prise en compte.** 100 % des séances générées tiennent compte des notes de dureté et des minutes jouées que le joueur a déclarées pour la semaine en cours et la précédente.
+- **O9 : épreuve parallèle préparée sans nuire au rugby.** Un joueur qui déclare un 10 km, un semi, un marathon, un trail ou un Hyrox reçoit des séances de course ou d'Hyrox périodisées vers sa date. Les règles du club, du match et des blessures (O2, O6) restent respectées.
+- **O10 : objectifs qui motivent.** Le joueur peut se fixer une charge, un temps ou une distance à atteindre sur ses exercices clés et ses tests, avec une proposition réaliste et sourcée, et voir sa progression sans passer de test supplémentaire.
 
 ## Hors périmètre
 
@@ -72,6 +76,8 @@ Résultat : des progrès lents, des blessures évitables et un abandon rapide de
 - En tant que joueur, je veux signaler que ma blessure est guérie, pour retrouver mon programme normal.
 - En tant que joueur, je veux installer l'appli depuis un lien partagé et l'utiliser sans réseau, pour m'en servir en salle de musculation.
 - En tant que joueur, je veux exporter et réimporter une sauvegarde de mes données, pour ne rien perdre si je change de téléphone ou réinstalle l'appli.
+- En tant que joueur, je veux déclarer une ou plusieurs épreuves (10 km, semi-marathon, marathon, trail, Hyrox) avec leur date et un temps visé facultatif, pour que mes semaines me préparent à la course sans sacrifier le rugby.
+- En tant que joueur, je veux choisir les exercices qui comptent pour moi et y suivre un objectif de charge ou de temps, pour rester motivé et voir quand je bats mon record.
 
 ## Critères d'acceptation
 
@@ -118,13 +124,34 @@ Résultat : des progrès lents, des blessures évitables et un abandon rapide de
 - **Commotion :** une commotion, suspectée ou confirmée, suspend tout le plan et affiche un renvoi médical et le délai minimal de World Rugby avant de rejouer.
 - **Retour au programme normal :** il ne se fait que lorsque le joueur déclare la blessure guérie.
 
+**Épreuves parallèles**
+
+- Le joueur déclare une ou plusieurs épreuves dans les réglages : type, date, temps visé facultatif ; distance pour un trail, dénivelé facultatif ; catégorie pour un Hyrox.
+- **Une seule épreuve pilote la semaine :** la prochaine dont l'horizon de préparation couvre la semaine. Les autres restent affichées, et deux épreuves qui se chevauchent sont signalées.
+- **Périodisation :** base, spécifique, affûtage, semaine de l'épreuve, puis récupération. Sous l'horizon minimal (par exemple 6 semaines pour un 10 km), le plan est raccourci (la base disparaît en premier) et un avertissement s'affiche.
+- **Le rugby reste prioritaire :** les règles du club, du match, des 48 h et des blessures s'appliquent d'abord. La course prend les créneaux restants, et la séance de qualité course ou Hyrox **remplace** le conditionnement rugby au lieu de s'y ajouter.
+- **Le jour de l'épreuve est traité comme un match** pour le placement : pas de jambes lourdes à moins de 48 h, récupération le lendemain. Une épreuve et un match à moins de 72 h sont signalés.
+- **Épreuve longue en saison :** un marathon ou un trail long en pleine saison de rugby est accepté avec un avertissement, jamais refusé. Un match dans les 7 jours après une épreuve longue est signalé.
+- **Intensité :** sans temps visé, elle est prescrite au RPE et en allure ressentie ; avec un temps visé, une allure cible en min/km s'affiche.
+- L'accueil montre un compte à rebours vers l'épreuve pilote et sa phase.
+
+**Objectifs chiffrés**
+
+- Dans Records, le joueur choisit ses exercices selon ses préférences dans une liste limitée : bas du corps, haut du corps, épaulé, et les tests en temps ou en distance (sprints 10 m et 40 m, Bronco, T-test, broad jump).
+- **Niveau actuel :** le meilleur résultat des 120 derniers jours parmi les records, les séries saisies en séance et les résultats ajoutés à la main (1RM estimé, séries de 10 répétitions au plus). Aucun test supplémentaire n'est exigé.
+- **Proposition :** l'appli propose une valeur et une échéance (12 semaines par défaut) selon l'ancienneté en musculation et la période (saison ou intersaison), plafonnée par le repère du niveau du dessus quand il existe, avec sa raison. Le joueur l'accepte, la modifie ou écrit la sienne (échéance de 4 à 26 semaines). Pas de proposition sans niveau connu ni sur une zone blessée.
+- **Progression :** pourcentage depuis la valeur de départ, écart et temps restants. Un objectif échu peut être prolongé ou ajusté ; une blessure sur la zone le met en pause.
+- **Objectif atteint :** il est marqué une seule fois, passe dans l'historique, et un bandeau « Objectif atteint » s'affiche une seule fois sur l'accueil.
+- **Effet sur les séances :** quand le moteur choisit entre plusieurs exercices d'un même bloc, il retient celui qui a un objectif. Il ne l'impose jamais contre une blessure, et les mouvements de la méthode ATP ne changent pas. Sans objectif, les semaines générées sont identiques.
+- Les objectifs s'affichent dans Records et sur l'accueil (trois au plus), jamais dans l'écran de séance.
+
 **Plateformes et ergonomie**
 
 - L'appli s'installe sur l'écran d'accueil depuis un lien, sur iPhone (Safari) et Android, et toutes ses fonctions marchent sans réseau.
 - Les données restent sur l'appareil du joueur : rien n'est envoyé à un serveur.
 - Le joueur peut exporter toutes ses données dans un fichier et les réimporter à l'identique sur un autre appareil.
 - L'appli rappelle de faire une sauvegarde si la dernière date de plus de 14 jours.
-- L'écran d'accueil montre au plus trois blocs : la séance du jour, le ressenti du jour et la progression.
+- L'écran d'accueil montre au plus trois blocs principaux : la séance du jour, le ressenti du jour et la progression. Les bandeaux (blessure, sauvegarde, objectif atteint), le compte à rebours de l'épreuve et la carte « Tes objectifs » ne s'affichent que lorsqu'ils ont un contenu.
 - **Direction artistique :** rouge et noir, avec un seul thème sombre. Les textes et les boutons respectent un contraste d'au moins 4,5:1.
 
 ## Dépendances
@@ -140,4 +167,5 @@ Résultat : des progrès lents, des blessures évitables et un abandon rapide de
 ## Questions ouvertes
 
 - **Rapports entre exercices pour la charge conseillée.** Ils donnent un ordre de grandeur de terrain (par exemple front squat ≈ 0,85 × squat). Faut-il les faire relire par un préparateur physique ?
+- **Volumes de course en saison et taux de progression de force.** La veille des épreuves parallèles les classe en niveau C (pratique de terrain) : aucune étude ne porte sur des rugbymen qui préparent une course en saison. Faut-il les faire relire par un préparateur physique ?
 - **Seuils d'alerte de charge.** Ils viennent d'études sur des pros ou des académies. Faut-il les ajuster aux amateurs, et comment le valider ?

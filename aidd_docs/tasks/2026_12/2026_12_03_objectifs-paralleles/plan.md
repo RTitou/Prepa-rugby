@@ -1,6 +1,6 @@
 ---
 objective: "Le joueur peut déclarer une ou plusieurs épreuves parallèles (10 km, semi-marathon, Hyrox, trail, marathon) avec une date et un temps visé facultatif, et ses semaines intègrent des séances de course ou Hyrox périodisées vers l'épreuve (base, spécifique, affûtage, récupération) autour du club, des matchs et des blessures ; il peut aussi choisir ses exercices clés du bas et du haut du corps et y suivre des objectifs chiffrés de charge ou de temps (proposés par l'appli, modifiables, avec date, progression et record battu), ces exercices étant favorisés dans ses séances ; chaque règle est sourcée dans une veille."
-status: in-progress
+status: done
 ---
 
 # Plan: Objectifs parallèles (10 km, semi, Hyrox, trail, marathon)
