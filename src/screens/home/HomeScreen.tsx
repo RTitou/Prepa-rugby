@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import Icon from '../../components/Icon'
 import Sparkline from '../../components/Sparkline'
-import { useMorningWellness, useObjectives, useProfile, useRecordsAnalysis, useWeekPlan } from '../../data/hooks'
+import { useMorningWellness, useObjectives, useProfile, useRecordsAnalysis, useTargetViews, useUncelebratedTargets, useWeekPlan } from '../../data/hooks'
+import { formatTargetValue, markCelebrated, subjectLabel } from '../../data/targetViews'
 import { programWeek } from '../../engine/season'
 import WeekendMatch from '../shared/WeekendMatch'
 import { todayLocal } from '../../data/ids'
@@ -197,6 +198,56 @@ function RaceCountdown({ today, days }: { today: string; days: DayPlan[] | undef
   )
 }
 
+/** Bandeau affiché une seule fois quand un résultat atteint un objectif chiffré. */
+function TargetReachedBanner() {
+  const reached = useUncelebratedTargets()
+  if (!reached || reached.length === 0) return null
+  return (
+    <section className="banner banner--info target-reached" role="status" aria-label="Objectif atteint">
+      <p>
+        <strong>Objectif atteint !</strong> {reached.map((t) => subjectLabel(t.subject)).join(', ')}. Bravo, c’est le fruit de tes séances.
+      </p>
+      <div className="form-actions">
+        <Link className="btn btn--small" to="/records">
+          Me fixer le suivant
+        </Link>
+        <button type="button" className="btn btn--ghost btn--small" onClick={() => void markCelebrated(reached.map((t) => t.id))}>
+          Merci !
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** Les objectifs chiffrés en cours les plus proches de l'échéance (trois au plus). */
+function TargetsCard() {
+  const views = useTargetViews()
+  const active = (views ?? []).filter((v) => v.target.achievedAt === null).slice(0, 3)
+  if (active.length === 0) return null
+  return (
+    <section className="card" aria-labelledby="h-tes-objectifs">
+      <h2 id="h-tes-objectifs" className="eyebrow">
+        Tes objectifs
+      </h2>
+      <ul className="target-summary">
+        {active.map((v) => (
+          <li key={v.target.id}>
+            <span>
+              {v.label} · {formatTargetValue(v.target.subject, v.target.targetValue, v.bodyweightKg)}
+            </span>
+            <div className="progress" role="progressbar" aria-label={`Progression : ${v.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v.progress.percent}>
+              <span className="progress__bar" style={{ width: `${v.progress.percent}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <Link className="text-link" to="/records">
+        Mes objectifs
+      </Link>
+    </section>
+  )
+}
+
 export default function HomeScreen() {
   const today = todayLocal()
   const { loading, plan } = useWeekPlan(mondayOf(today))
@@ -218,7 +269,9 @@ export default function HomeScreen() {
       ) : null}
       {plan ? <WeekStrip days={plan.days} today={today} /> : null}
       <WeekendMatch weekStart={mondayOf(today)} />
+      <TargetReachedBanner />
       <RaceCountdown today={today} days={plan?.days} />
+      <TargetsCard />
       <InjuryBanners />
       <BackupReminder />
       <section className="card card--hero" aria-labelledby="h-seance-jour">

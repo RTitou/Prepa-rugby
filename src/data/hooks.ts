@@ -16,6 +16,7 @@ import { getSessionLog, listSessionLogs } from './repositories/sessionLogRepo'
 import { listInjuries } from './repositories/injuryRepo'
 import { listObjectives } from './repositories/objectiveRepo'
 import { listTargets } from './repositories/targetRepo'
+import { loadTargetViews, uncelebratedTargets } from './targetViews'
 import { getMorningWellness, getSessionRating, listSessionRatings } from './repositories/wellnessRepo'
 import type { RatingKind } from '../types/wellness'
 
@@ -40,6 +41,17 @@ export function useObjectives(from?: string) {
 /** Objectifs chiffrés (en cours et atteints), triés par échéance. */
 export function useTargets() {
   return useLiveQuery(() => listTargets(), [])
+}
+
+/** Objectifs chiffrés avec leur progression (se met à jour à chaque record, séance ou résultat). */
+export function useTargetViews() {
+  const today = todayLocal()
+  return useLiveQuery(() => loadTargetViews(today), [today])
+}
+
+/** Objectifs atteints dont le bandeau n'a pas encore été vu. */
+export function useUncelebratedTargets() {
+  return useLiveQuery(() => uncelebratedTargets(), [])
 }
 
 export function useRecords() {
